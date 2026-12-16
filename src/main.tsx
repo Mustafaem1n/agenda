@@ -6,11 +6,14 @@ import '@fontsource/ibm-plex-mono/400.css'
 import '@fontsource/ibm-plex-mono/500.css'
 import './styles/theme.css'
 import App from './App'
+import { ErrorBoundary } from './components/shell/ErrorBoundary'
 
 void navigator.storage?.persist?.()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 )

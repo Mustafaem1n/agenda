@@ -71,7 +71,7 @@ describe('taskToIcs', () => {
   })
   it('metin kaçışları: \\ ; , ve satır sonu', () => {
     const l = taskToIcs(task({ title: 'a,b;c\\d', note: 'x\ny' }), [], now)
-    expect(l).toContain('SUMMARY:a\\,b\;c\\\\d')
+    expect(l).toContain('SUMMARY:a\\,b\\;c\\\\d')
     expect(l).toContain('DESCRIPTION:x\\ny')
   })
   it('75 oktetten uzun satırlar katlanır; Türkçe karakterler 2 oktet sayılır, bölünmez', () => {
@@ -81,6 +81,19 @@ describe('taskToIcs', () => {
     for (const line of raw) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75)
     expect(raw.some((x) => x.startsWith(' '))).toBe(true)
     expect(unfold(ics)).toContain(`SUMMARY:${long}`)
+  })
+  it('ay sonu sıkıştırma: aylık 31/29 ve 29 Şubat yıllık', () => {
+    const r = (rec: Task['recurrence'], date = '2026-12-16') => lines(taskToIcs(task({ date, recurrence: rec }), [], now))
+    expect(r({ freq: 'monthly', byMonthDay: 31, end: { type: 'never' } })).toContain('RRULE:FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1')
+    expect(r({ freq: 'monthly', byMonthDay: 29, end: { type: 'never' } })).toContain('RRULE:FREQ=MONTHLY;BYMONTHDAY=28,29;BYSETPOS=-1')
+    expect(r({ freq: 'monthly', end: { type: 'never' } }, '2026-01-31')).toContain('RRULE:FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1')
+    expect(r({ freq: 'yearly', end: { type: 'never' } }, '2028-02-29')).toContain('RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1')
+  })
+  it('4 oktetlik emoji katlamada bölünmez', () => {
+    const ics = taskToIcs(task({ title: '😀'.repeat(40) }), [], now)
+    const raw = ics.split('\r\n')
+    for (const line of raw) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75)
+    expect(unfold(ics)).toContain(`SUMMARY:${'😀'.repeat(40)}`)
   })
   it('tarihsiz görev etkinlik üretmez', () => {
     expect(taskToIcs(task({ date: undefined }), [], now)).not.toContain('BEGIN:VEVENT')
@@ -119,6 +132,8 @@ describe('notesZip', () => {
     const blob = await notesZip([n('1', 'Liste', 'bir'), n('2', 'Liste', 'iki'), n('3', 'Liste', 'üç')], { note: () => undefined, task: () => undefined })
     const files = unzipSync(new Uint8Array(await readBuffer(blob)))
     expect(Object.keys(files).sort()).toEqual(['Liste-2.md', 'Liste-3.md', 'Liste.md'])
+    const ci = await notesZip([n('1', 'Liste', 'a'), n('2', 'liste', 'b')], { note: () => undefined, task: () => undefined })
+    expect(Object.keys(unzipSync(new Uint8Array(await readBuffer(ci)))).sort()).toEqual(['Liste.md', 'liste-2.md'])
     expect(strFromU8(files['Liste.md'])).toBe('bir')
     expect(strFromU8(files['Liste-3.md'])).toBe('üç')
   })

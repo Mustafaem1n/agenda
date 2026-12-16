@@ -12,7 +12,12 @@ export interface BackupFile {
   habits: Habit[]
 }
 
-export async function exportAll(now: Date): Promise<{ fileName: string; data: BackupFile }> {
+export async function markBackedUp(now: Date): Promise<void> {
+  await db.meta.put({ key: 'lastBackupAt', value: now.getTime() })
+}
+
+/** `stamp: false` ile lastBackupAt yazılmaz (indirme başarılı olunca markBackedUp çağrılır). */
+export async function exportAll(now: Date, opts: { stamp?: boolean } = {}): Promise<{ fileName: string; data: BackupFile }> {
   const data = await db.transaction('rw', db.tasks, db.tags, db.notes, db.habits, db.meta, async () => {
     const d: BackupFile = {
       app: 'ajanda',
@@ -23,7 +28,7 @@ export async function exportAll(now: Date): Promise<{ fileName: string; data: Ba
       notes: await db.notes.toArray(),
       habits: await db.habits.toArray(),
     }
-    await db.meta.put({ key: 'lastBackupAt', value: now.getTime() })
+    if (opts.stamp !== false) await db.meta.put({ key: 'lastBackupAt', value: now.getTime() })
     return d
   })
   return { fileName: `ajanda-yedek-${toLocalDate(now)}.json`, data }
@@ -46,15 +51,49 @@ function validRecord(r: unknown, withCreated: boolean, extra: (o: Obj) => boolea
   return extra(r)
 }
 
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const TIME_RE = /^\d{2}:\d{2}$/
+const isDate = (v: unknown) => typeof v === 'string' && DATE_RE.test(v)
+const isTime = (v: unknown) => typeof v === 'string' && TIME_RE.test(v)
+const optional = (v: unknown, ok: (x: unknown) => boolean) => v === undefined || ok(v)
+const allOf = (v: unknown, ok: (x: unknown) => boolean) => Array.isArray(v) && v.every(ok)
+const isInt = (v: unknown, min: number, max: number) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max
+
+function validRecurrence(r: unknown): boolean {
+  if (!isObj(r) || !['daily', 'weekly', 'monthly', 'yearly'].includes(r.freq as string)) return false
+  if (!optional(r.byWeekday, (x) => allOf(x, (d) => isInt(d, 1, 7)))) return false
+  if (!optional(r.byMonthDay, (x) => isInt(x, 1, 31))) return false
+  const e = r.end
+  if (!isObj(e)) return false
+  if (e.type === 'never') return true
+  if (e.type === 'until') return isDate(e.date)
+  return e.type === 'count' && Number.isInteger(e.count) && (e.count as number) > 0
+}
+
+const validSubtask = (s: unknown) => isObj(s) && isStr(s.id) && isStr(s.title) && typeof s.done === 'boolean'
+
 const validTask = (o: Obj) =>
-  isStr(o.title) && isArr(o.tagIds) && isArr(o.reminders) && isArr(o.subtasks) && isArr(o.completions) && isArr(o.skipped)
+  isStr(o.title) &&
+  optional(o.date, isDate) && optional(o.start, isTime) && optional(o.end, isTime) &&
+  allOf(o.tagIds, isStr) && allOf(o.completions, isDate) && allOf(o.skipped, isDate) &&
+  allOf(o.reminders, (x) => isNum(x) && (x as number) >= 0) &&
+  allOf(o.subtasks, validSubtask) &&
+  optional(o.priority, (x) => x === 1 || x === 2 || x === 3) &&
+  optional(o.recurrence, validRecurrence) &&
+  optional(o.note, isStr) &&
+  optional(o.completedAt, isNum)
 const validTag = (o: Obj) => isStr(o.name) && isStr(o.color)
-const validNote = (o: Obj) => isStr(o.title) && isArr(o.tagIds)
+const validNote = (o: Obj) =>
+  isStr(o.title) && allOf(o.tagIds, isStr) &&
+  ['free', 'list', 'daily'].includes(o.kind as string) &&
+  typeof o.pinned === 'boolean' &&
+  isObj(o.content) &&
+  (o.kind !== 'daily' || isDate(o.dailyDate)) && optional(o.dailyDate, isDate)
 const validHabit = (o: Obj) => {
-  if (!isStr(o.name) || !isArr(o.doneDates) || !isObj(o.target)) return false
+  if (!isStr(o.name) || !allOf(o.doneDates, isDate) || !isObj(o.target)) return false
   const t = o.target
   if (t.type === 'daily') return true
-  return t.type === 'weekly' && Number.isInteger(t.days) && (t.days as number) >= 1 && (t.days as number) <= 7
+  return t.type === 'weekly' && isInt(t.days, 1, 7)
 }
 
 /** Saf doğrulama: asla yazmaz. */
@@ -139,7 +178,8 @@ export async function importBackup(file: BackupFile, mode: 'merge' | 'overwrite'
       const stable = new Set(mergedTags.filter((t) => curById.get(t.id)?.name === t.name).map((t) => t.id))
       const d = dedupeTags(mergedTags, stable)
       tags = d.kept
-      removedTagIds = [...d.remap.keys()].filter((id) => curById.has(id))
+      // Silinen/yeniden adlandırılan mevcut etiketler bulkPut'tan önce silinir (unique ad indeksi, takaslar)
+      removedTagIds = [...curById.keys()].filter((id) => !stable.has(id) || !tags.some((t) => t.id === id))
       tasks = remapIds(mergeRecords(curTasks, file.tasks), d.remap)
       notes = remapIds(mergeRecords(curNotes, file.notes), d.remap)
       habits = mergeRecords(curHabits, file.habits)

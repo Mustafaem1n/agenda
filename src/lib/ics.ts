@@ -12,7 +12,7 @@ const compactDate = (d: LocalDate) => d.replaceAll('-', '')
 const compactTime = (t: LocalTime) => t.replace(':', '') + '00'
 const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')
 
-const escapeText = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r\n|\r|\n/g, '\\n')
+const escapeText = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\r|\n/g, '\\n')
 
 /** 75 oktetlik satır katlama (UTF-8; karakter ortasından bölmez). */
 function fold(line: string): string {
@@ -48,10 +48,16 @@ const VTIMEZONE = [
   'END:VTIMEZONE',
 ]
 
-function rrule(r: Recurrence, timed: boolean): string {
+function rrule(r: Recurrence, timed: boolean, startDate: LocalDate): string {
   const parts = [`FREQ=${r.freq.toUpperCase()}`]
   if (r.freq === 'weekly' && r.byWeekday?.length) parts.push(`BYDAY=${r.byWeekday.map((d) => DAYS[d - 1]).join(',')}`)
-  if (r.freq === 'monthly' && r.byMonthDay) parts.push(`BYMONTHDAY=${r.byMonthDay}`)
+  if (r.freq === 'monthly') {
+    const d = r.byMonthDay ?? Number(startDate.slice(8, 10))
+    // Uygulama ay sonuna sıkıştırır (31 → kısa ayda son gün): BYSETPOS=-1 ile aynı davranış
+    if (d >= 29) parts.push(`BYMONTHDAY=${Array.from({ length: d - 27 }, (_, i) => 28 + i).join(',')}`, 'BYSETPOS=-1')
+    else if (r.byMonthDay) parts.push(`BYMONTHDAY=${d}`)
+  }
+  if (r.freq === 'yearly' && startDate.slice(5) === '02-29') parts.push('BYMONTH=2', 'BYMONTHDAY=28,29', 'BYSETPOS=-1')
   if (r.end.type === 'count') parts.push(`COUNT=${r.end.count}`)
   // Saatli etkinlikte UNTIL UTC olmalı: gün sonu 23:59:59 +03:00 = 20:59:59Z
   if (r.end.type === 'until') parts.push(`UNTIL=${compactDate(r.end.date)}${timed ? 'T205959Z' : ''}`)
@@ -76,7 +82,7 @@ function eventLines(task: Task, tags: Tag[], now: Date): string[] {
     l.push(`DTEND${dt(addDays(task.date, 1))}`)
   }
   if (task.recurrence) {
-    l.push(rrule(task.recurrence, timed))
+    l.push(rrule(task.recurrence, timed, task.date))
     if (task.skipped.length) {
       const vals = task.skipped.map((d) => (timed ? `${compactDate(d)}T${compactTime(task.start!)}` : compactDate(d)))
       l.push(`EXDATE${timed ? `;TZID=${TZID}` : ';VALUE=DATE'}:${vals.join(',')}`)
@@ -120,12 +126,12 @@ export function icsFileName(title: string): string {
 
 export function notesZip(notes: Note[], resolve: LinkResolver): Promise<Blob> {
   const files: Record<string, Uint8Array> = {}
-  const used = new Set<string>()
+  const used = new Set<string>() // küçük harfe indirgenmiş
   for (const n of notes) {
     const base = noteFileName(n).replace(/\.md$/, '')
     let name = `${base}.md`
-    for (let i = 2; used.has(name); i++) name = `${base}-${i}.md`
-    used.add(name)
+    for (let i = 2; used.has(name.toLocaleLowerCase('tr')); i++) name = `${base}-${i}.md`
+    used.add(name.toLocaleLowerCase('tr'))
     files[name] = strToU8(toMarkdown(n.content as JSONContent, resolve))
   }
   return Promise.resolve(new Blob([zipSync(files) as BlobPart], { type: 'application/zip' }))

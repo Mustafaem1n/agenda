@@ -1,7 +1,7 @@
 import { createNote, deleteTask, restoreTask } from '../db/repo'
 import { db } from '../db/db'
 import { toLocalDate } from '../lib/dates'
-import { downloadBackup, downloadCalendar, downloadNotes, openImportPicker } from '../components/summary/BackupPanel'
+import { downloadBackup, downloadCalendar, downloadNotes, openImportPicker } from '../lib/backupActions'
 import { toggleTask } from '../components/tasks/toggleTask'
 import { useUndo } from '../components/tasks/UndoToast'
 import { useUI, type CalView, type Tab } from '../state/ui'

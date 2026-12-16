@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, SCHEMA_VERSION } from '../db/db'
 import { getMeta } from '../db/repo'
 import type { Habit, Note, Tag, Task } from '../db/types'
-import { daysSinceBackup, exportAll, importBackup, mergeRecords, validateBackup, type BackupFile } from './backup'
+import { daysSinceBackup, exportAll, importBackup, markBackedUp, mergeRecords, validateBackup, type BackupFile } from './backup'
 
 const task = (id: string, over: Partial<Task> = {}): Task => ({
   id, title: id, tagIds: [], reminders: [], subtasks: [], note: '', completions: [], skipped: [], createdAt: 1, updatedAt: 1, ...over,
@@ -57,6 +57,36 @@ describe('validateBackup', () => {
     expect(bad({ ...file(), habits: [habit('h', { target: { type: 'weekly', days: 9 } })] })).toEqual({ ok: false, error: 'invalid-shape' })
     expect(bad({ ...file(), habits: [habit('h', { target: { type: 'weekly', days: 2.5 } })] })).toEqual({ ok: false, error: 'invalid-shape' })
     expect(bad({ ...file(), habits: [{ ...habit('h'), target: { type: 'monthly' } }] })).toEqual({ ok: false, error: 'invalid-shape' })
+  })
+  it('kullanıcı arayüzünü çökertecek kayıtlar invalid-shape ve db değişmez', async () => {
+    await db.tasks.add(task('keep'))
+    const before = await dump()
+    const rec = { freq: 'daily', end: { type: 'never' } }
+    const cases: Record<string, Partial<BackupFile>> = {
+      'tarih biçimi': { tasks: [task('a', { date: '16.12.2026' })] },
+      'saat biçimi': { tasks: [task('a', { start: '9:00' })] },
+      'tekrar freq': { tasks: [task('a', { recurrence: { ...rec, freq: 'hourly' } as never })] },
+      'tekrar end': { tasks: [task('a', { recurrence: { freq: 'daily', end: { type: 'count', count: 0 } } })] },
+      'tekrar until': { tasks: [task('a', { recurrence: { freq: 'daily', end: { type: 'until' } as never } })] },
+      'byWeekday': { tasks: [task('a', { recurrence: { freq: 'weekly', byWeekday: [8], end: { type: 'never' } } })] },
+      'byMonthDay': { tasks: [task('a', { recurrence: { freq: 'monthly', byMonthDay: 32, end: { type: 'never' } } })] },
+      'hatırlatma': { tasks: [task('a', { reminders: [-5] })] },
+      'tagIds öğesi': { tasks: [task('a', { tagIds: [1 as never] })] },
+      'completions tarihi': { tasks: [task('a', { completions: ['x'] })] },
+      'subtask': { tasks: [task('a', { subtasks: [{ id: 's', title: 't' } as never] })] },
+      'öncelik': { tasks: [task('a', { priority: 4 as never })] },
+      'not kind': { notes: [note('n', { kind: 'x' as never })] },
+      'not content': { notes: [note('n', { content: null })] },
+      'not pinned': { notes: [note('n', { pinned: 'yes' as never })] },
+      'daily dailyDate': { notes: [note('n', { kind: 'daily' })] },
+      'etiket rengi': { tags: [{ id: 't', name: 'x', updatedAt: 1 } as never] },
+      'alışkanlık doneDates': { habits: [habit('h', { doneDates: [5 as never] })] },
+    }
+    for (const [name, over] of Object.entries(cases)) {
+      const r = validateBackup(JSON.stringify(file(over)))
+      expect(r, name).toEqual({ ok: false, error: 'invalid-shape' })
+    }
+    expect(await dump()).toEqual(before)
   })
   it('geçerli dosyada özet döner', () => {
     const f = file({ tasks: [task('a'), task('b')], tags: [tag('t', 'x')], notes: [note('n')], habits: [habit('h', { target: { type: 'weekly', days: 3 } })] })
@@ -123,6 +153,12 @@ describe('importBackup', () => {
     expect((await db.tags.toArray()).map((t) => t.id)).toEqual(['a'])
     expect((await db.tasks.get('t'))?.tagIds).toEqual(['a'])
   })
+  it('merge: iki etiketin adı takas edilince unique indeks çakışmaz', async () => {
+    await db.tags.bulkAdd([tag('A', 'x', 1), tag('B', 'y', 1)])
+    await importBackup(file({ tags: [tag('A', 'y', 5), tag('B', 'x', 5)] }), 'merge')
+    const all = await db.tags.toArray()
+    expect(Object.fromEntries(all.map((t) => [t.id, t.name]))).toEqual({ A: 'y', B: 'x' })
+  })
   it('hata olursa transaction geri alınır', async () => {
     await db.tasks.add(task('keep'))
     const bad = file({ tasks: [task('x'), { ...task('y'), id: undefined as unknown as string }] })
@@ -143,6 +179,16 @@ describe('exportAll', () => {
     expect(await getMeta('lastBackupAt')).toBe(now.getTime())
     await importBackup(data, 'overwrite')
     expect(await dump()).toEqual({ tasks: f.tasks, tags: f.tags, notes: f.notes, habits: f.habits })
+  })
+})
+
+describe('lastBackupAt damgası', () => {
+  it('stamp:false ile yazılmaz; markBackedUp yazar', async () => {
+    const now = new Date(2026, 11, 16)
+    await exportAll(now, { stamp: false })
+    expect(await getMeta('lastBackupAt')).toBeUndefined()
+    await markBackedUp(now)
+    expect(await getMeta('lastBackupAt')).toBe(now.getTime())
   })
 })
 
