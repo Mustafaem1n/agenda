@@ -6,6 +6,8 @@ import { useUI } from '../../state/ui'
 import { CalendarTab } from './CalendarTab'
 import { DayPage } from './DayPage'
 import { MonthView } from './MonthView'
+import type { Task } from '../../db/types'
+import { occurrences } from '../../lib/recurrence'
 import { handleDrop, moveTaskToDate } from './moveTask'
 
 beforeEach(async () => {
@@ -83,16 +85,54 @@ describe('sürükle-bırak', () => {
     const b = await createTask({ title: 'b', date: '2026-12-10', recurrence: rec })
     await moveTaskToDate(b, '2026-12-16', '2026-12-18', async () => 'following')
     expect((await db.tasks.get(b.id))?.recurrence?.end).toEqual({ type: 'until', date: '2026-12-15' })
-    const c = await createTask({ title: 'c', date: '2026-12-10', recurrence: rec })
+    const c = await createTask({ title: 'c', date: '2026-12-10', recurrence: { ...rec, end: { type: 'until', date: '2026-12-30' } }, completions: ['2026-12-11'], skipped: ['2026-12-12'] })
     await moveTaskToDate(c, '2026-12-16', '2026-12-18', async () => 'all')
-    expect((await db.tasks.get(c.id))?.date).toBe('2026-12-12')
+    const c2 = await db.tasks.get(c.id)
+    expect(c2?.date).toBe('2026-12-12')
+    expect(c2?.recurrence?.end).toEqual({ type: 'until', date: '2027-01-01' })
+    expect(c2?.completions).toEqual(['2026-12-13'])
+    expect(c2?.skipped).toEqual(['2026-12-14'])
     const d = await createTask({ title: 'd', date: '2026-12-10', recurrence: rec })
     await moveTaskToDate(d, '2026-12-16', '2026-12-18', async () => null)
     expect((await db.tasks.get(d.id))?.date).toBe('2026-12-10')
   })
 })
 
+describe('following semantiği', () => {
+  const wk = { freq: 'weekly' as const, byWeekday: [2], end: { type: 'never' as const } }
+  const hits = (t: Task | undefined) => occurrences(t!, '2026-12-01', '2027-01-31').filter((d) => !t!.skipped.includes(d))
+  it('ileri: Sal -> Per', async () => {
+    const t = await createTask({ title: 'w', date: '2026-12-01', recurrence: wk })
+    await moveTaskToDate(t, '2026-12-22', '2026-12-24', async () => 'following')
+    const orig = await db.tasks.get(t.id)
+    expect(orig?.recurrence?.end).toEqual({ type: 'until', date: '2026-12-21' })
+    const next = (await db.tasks.toArray()).find((x) => x.id !== t.id)
+    const jan = occurrences(next!, '2027-01-01', '2027-01-31')
+    expect(jan.length).toBeGreaterThan(0)
+    for (const d of jan) expect(new Date(d + 'T00:00:00').getDay()).toBe(4)
+  })
+  it('geri: çakışma yok', async () => {
+    const t = await createTask({ title: 'w', date: '2026-12-01', recurrence: wk })
+    await moveTaskToDate(t, '2026-12-22', '2026-12-18', async () => 'following')
+    const orig = await db.tasks.get(t.id)
+    expect(orig?.recurrence?.end).toEqual({ type: 'until', date: '2026-12-17' })
+    const next = (await db.tasks.toArray()).find((x) => x.id !== t.id)
+    const a = hits(orig), b = new Set(hits(next))
+    expect(a.filter((d) => b.has(d))).toEqual([])
+  })
+})
+
 describe('DayPage günlük not', () => {
+  it('gün değişince not sızmaz', async () => {
+    await db.notes.add({ id: 'n1', title: 'x', kind: 'daily', dailyDate: '2026-12-16', pinned: false, tagIds: [], content: toDocT('A notu'), createdAt: 1, updatedAt: 1 })
+    const { rerender } = render(<DayPage date="2026-12-16" />)
+    expect(await screen.findByLabelText('Günlük not')).toHaveValue('A notu')
+    rerender(<DayPage date="2026-12-17" />)
+    await waitFor(() => expect(screen.getByLabelText('Günlük not')).toHaveValue(''))
+    rerender(<DayPage date="2026-12-16" />)
+    await waitFor(() => expect(screen.getByLabelText('Günlük not')).toHaveValue('A notu'))
+  })
+
   it('blur ile Tiptap JSON olarak kaydeder', async () => {
     const user = userEvent.setup()
     render(<DayPage date="2026-12-16" />)
@@ -105,3 +145,5 @@ describe('DayPage günlük not', () => {
     })
   })
 })
+
+const toDocT = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })

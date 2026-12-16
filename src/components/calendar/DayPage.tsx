@@ -20,9 +20,9 @@ const toDoc = (text: string) =>
   text ? { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] } : { type: 'doc', content: [] }
 
 function DailyNote({ date }: { date: LocalDate }) {
-  const saved = useLiveQuery(async () => (await db.notes.where('dailyDate').equals(date).first())?.content ?? null, [date])
-  if (saved === undefined) return null
-  return <NoteArea key={date} date={date} initial={textOf(saved)} />
+  const res = useLiveQuery(async () => ({ date, content: (await db.notes.where('dailyDate').equals(date).first())?.content ?? null }), [date])
+  if (!res || res.date !== date) return null
+  return <NoteArea key={date} date={date} initial={textOf(res.content)} />
 }
 
 function NoteArea({ date, initial }: { date: LocalDate; initial: string }) {
@@ -33,9 +33,14 @@ function NoteArea({ date, initial }: { date: LocalDate; initial: string }) {
   const flush = async () => {
     clearTimeout(timer.current)
     if (!dirty.current) return
-    dirty.current = false
-    const note = await getOrCreateDailyNote(date)
-    await updateNote(note.id, { content: toDoc(latest.current) })
+    const text = latest.current
+    try {
+      const note = await getOrCreateDailyNote(date)
+      await updateNote(note.id, { content: toDoc(text) })
+      if (latest.current === text) dirty.current = false
+    } catch {
+      dirty.current = true
+    }
   }
   useEffect(() => () => { void flush() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (

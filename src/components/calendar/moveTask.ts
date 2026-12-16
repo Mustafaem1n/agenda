@@ -7,6 +7,8 @@ import type { Scope } from '../tasks/ScopeDialog'
 
 const dayDiff = (a: LocalDate, b: LocalDate) => Math.round((fromLocal(b).getTime() - fromLocal(a).getTime()) / 86400000)
 
+const isoDow = (d: LocalDate) => ((fromLocal(d).getDay() + 6) % 7) + 1
+
 export async function moveTaskToDate(
   task: Task,
   occDate: LocalDate,
@@ -25,11 +27,28 @@ export async function moveTaskToDate(
     await updateTask(task.id, original)
     await createTask({ ...single, date: newDate })
   } else if (scope === 'following') {
-    const { original, next } = splitSeries(task, occDate)
+    const cut = occDate < newDate ? occDate : newDate
+    const { original, next } = splitSeries(task, cut)
+    const rec = { ...next.recurrence! }
+    if (rec.freq === 'weekly') {
+      const delta = isoDow(newDate) - isoDow(occDate)
+      rec.byWeekday = (rec.byWeekday ?? []).map((w) => ((((w - 1 + delta) % 7) + 7) % 7) + 1)
+    } else if (rec.freq === 'monthly') {
+      rec.byMonthDay = Number(newDate.slice(8))
+    }
     await updateTask(task.id, original)
-    await createTask({ ...next, date: newDate })
+    await createTask({ ...next, date: newDate, recurrence: rec })
   } else if (task.date) {
-    await updateTask(task.id, { date: addDays(task.date, dayDiff(occDate, newDate)) })
+    const delta = dayDiff(occDate, newDate)
+    const patch: Partial<Task> = {
+      date: addDays(task.date, delta),
+      completions: task.completions.map((d) => addDays(d, delta)),
+      skipped: task.skipped.map((d) => addDays(d, delta)),
+    }
+    if (task.recurrence.end.type === 'until') {
+      patch.recurrence = { ...task.recurrence, end: { type: 'until', date: addDays(task.recurrence.end.date, delta) } }
+    }
+    await updateTask(task.id, patch)
   }
 }
 
