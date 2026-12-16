@@ -48,6 +48,7 @@ function TaskForm({ task, occDate }: { task: Task; occDate?: LocalDate }) {
   const [custom, setCustom] = useState('')
   const [newSub, setNewSub] = useState('')
   const [newTag, setNewTag] = useState('')
+  const [error, setError] = useState<string | undefined>()
   const [pending, setPending] = useState<Partial<Task> | undefined>()
 
   const buildRecurrence = (): Recurrence | undefined => {
@@ -63,9 +64,10 @@ function TaskForm({ task, occDate }: { task: Task; occDate?: LocalDate }) {
   const save = async () => {
     const rec = buildRecurrence()
     const recChanged = JSON.stringify(rec) !== JSON.stringify(task.recurrence)
+    if (freq && !date) { setError('Tekrarlı görev için tarih gerekli.'); return }
+    setError(undefined)
     const patch: Partial<Task> = {
       title: title.trim() || task.title,
-      date: date || undefined,
       start: start || undefined,
       end: end || undefined,
       priority,
@@ -75,6 +77,7 @@ function TaskForm({ task, occDate }: { task: Task; occDate?: LocalDate }) {
       note,
     }
     if (recChanged) patch.recurrence = rec
+    if (!occDate || date !== initialDate) patch.date = date || undefined
     const scoped =
       !!task.recurrence && !!occDate &&
       (patch.title !== task.title || date !== initialDate || patch.start !== task.start || patch.end !== task.end)
@@ -97,13 +100,17 @@ function TaskForm({ task, occDate }: { task: Task; occDate?: LocalDate }) {
     } else if (scope === 'one') {
       const { original, single } = detachOccurrence(task, occDate)
       await updateTask(task.id, original)
-      await createTask({ ...single, ...patch, recurrence: undefined })
+      const created = await createTask({ ...single, ...patch, recurrence: undefined })
+      selectTask(created.id)
+      return
     } else {
       const { original, next } = splitSeries(task, occDate)
       await updateTask(task.id, original)
-      await createTask({ ...next, ...patch })
+      const created = await createTask({ ...next, ...patch })
+      selectTask(created.id)
+      return
     }
-    selectTask(task.id, occDate)
+    selectTask(task.id, date)
   }
 
   const remove = async () => {
@@ -135,7 +142,7 @@ function TaskForm({ task, occDate }: { task: Task; occDate?: LocalDate }) {
         </label>
       </div>
       <div className="task-detail-grid">
-        <label>Tarih<input type="date" className="dashed-input" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        <label>Tarih<input type="date" className="dashed-input" aria-required={!!freq} value={date} onChange={(e) => setDate(e.target.value)} /></label>
         <label>Başlangıç<input type="time" className="dashed-input" value={start} onChange={(e) => setStart(e.target.value)} /></label>
         <label>Bitiş<input type="time" className="dashed-input" value={end} onChange={(e) => setEnd(e.target.value)} /></label>
         <label>
@@ -149,6 +156,7 @@ function TaskForm({ task, occDate }: { task: Task; occDate?: LocalDate }) {
         </label>
       </div>
 
+      {error && <p role="alert" className="quick-add-error">{error}</p>}
       <fieldset>
         <legend>Tekrar</legend>
         <select aria-label="Tekrar sıklığı" className="dashed-input" value={freq} onChange={(e) => setFreq(e.target.value as Recurrence['freq'] | '')}>

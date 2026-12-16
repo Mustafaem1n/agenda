@@ -55,4 +55,11 @@ describe('TasksTab', () => {
     expect(screen.getByText('rapor')).toBeInTheDocument()
     expect(screen.queryByText('market')).not.toBeInTheDocument()
   })
+
+  it('tamamlanan tekrarsız görevin kutusu kaldırılırsa completedAt silinir', async () => {
+    const t = await createTask({ title: 'bitti', date: today, completedAt: Date.now() })
+    render(<TasksTab />)
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Tamamla: bitti' }))
+    await waitFor(async () => expect((await db.tasks.get(t.id))?.completedAt).toBeUndefined())
+  })
 })

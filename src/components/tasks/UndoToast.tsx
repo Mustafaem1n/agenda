@@ -17,6 +17,7 @@ export const useUndo = create<UndoState>((set) => ({
 export function UndoToast() {
   const current = useUndo((s) => s.current)
   const clear = useUndo((s) => s.clear)
+  const push = useUndo((s) => s.push)
   useEffect(() => {
     if (!current) return
     const t = setTimeout(clear, 5000)
@@ -33,7 +34,11 @@ export function UndoToast() {
         onClick={async () => {
           const u = current.undo
           clear()
-          await u()
+          try {
+            await u()
+          } catch {
+            push('Geri alınamadı', async () => {})
+          }
         }}
       >
         Geri al
