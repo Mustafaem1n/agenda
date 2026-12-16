@@ -19,20 +19,34 @@ const key = (e: KeyboardEvent) => e.key.toLowerCase()
 const TABS: Tab[] = ['calendar', 'tasks', 'notes', 'summary']
 const VIEWS: Record<string, CalView> = { m: 'month', w: 'week', d: 'day' }
 
+function taskVisible(): boolean {
+  const { tab, selectedTaskId } = useUI.getState()
+  return !!selectedTaskId && (tab === 'calendar' || tab === 'tasks')
+}
+
 export async function toggleSelectedTask(): Promise<void> {
+  if (!taskVisible()) return
   const { selectedTaskId, selectedOccDate } = useUI.getState()
-  if (!selectedTaskId) return
-  const task = await db.tasks.get(selectedTaskId)
-  if (!task) return
-  await toggleTask(task, selectedOccDate, toLocalDate(new Date()))
+  try {
+    const task = await db.tasks.get(selectedTaskId!)
+    if (!task) return
+    await toggleTask(task, selectedOccDate, toLocalDate(new Date()))
+  } catch {
+    useUndo.getState().push('İşlem başarısız', async () => {})
+  }
 }
 
 export async function deleteSelectedTask(): Promise<void> {
+  if (!taskVisible()) return
   const { selectedTaskId, selectTask } = useUI.getState()
-  if (!selectedTaskId) return
-  const task = await deleteTask(selectedTaskId)
-  selectTask(undefined)
-  useUndo.getState().push('Görev silindi', () => restoreTask(task))
+  try {
+    if (!(await db.tasks.get(selectedTaskId!))) return
+    const task = await deleteTask(selectedTaskId!)
+    selectTask(undefined)
+    useUndo.getState().push('Görev silindi', () => restoreTask(task))
+  } catch {
+    useUndo.getState().push('Silinemedi', async () => {})
+  }
 }
 
 function editSelectedTask() {
@@ -59,14 +73,14 @@ export const shortcuts: Shortcut[] = [
     id: 'complete', keys: ['Space'], label: 'Seçili görevi tamamla', group: 'Görev',
     match: (e) => e.key === ' ',
     run: (e) => {
-      if (!useUI.getState().selectedTaskId) return
+      if (!taskVisible()) return
       if ((e.target as HTMLElement | null)?.closest?.('button, a, summary')) return
       e.preventDefault()
       void toggleSelectedTask()
     },
   },
   { id: 'edit', keys: ['E'], label: 'Seçili görevi düzenle', group: 'Görev', match: (e) => key(e) === 'e', run: (e) => { if (useUI.getState().selectedTaskId) { e.preventDefault(); editSelectedTask() } } },
-  { id: 'delete', keys: ['Del'], label: 'Seçili görevi sil (geri al ile)', group: 'Görev', match: (e) => e.key === 'Delete', run: () => void deleteSelectedTask() },
+  { id: 'delete', keys: ['Del', '⌫'], label: 'Seçili görevi sil (geri al ile)', group: 'Görev', match: (e) => e.key === 'Delete' || e.key === 'Backspace', run: () => void deleteSelectedTask() },
   {
     id: 'escape', keys: ['Esc'], label: 'Kart / palet kapat', group: 'Genel',
     match: (e) => e.key === 'Escape',

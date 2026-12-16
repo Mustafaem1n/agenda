@@ -89,6 +89,50 @@ describe('kısayollar', () => {
     await waitFor(async () => expect(await db.tasks.count()).toBe(1))
   })
 
+  it('Notlar sekmesinde Space/Delete görünmez görevi etkilemez', async () => {
+    const t = await createTask({ title: 'gizli', date: '2030-01-01' })
+    useUI.setState({ tab: 'notes', selectedTaskId: t.id })
+    render(<Harness />)
+    await userEvent.keyboard(' {Delete}{Backspace}')
+    await new Promise((r) => setTimeout(r, 50))
+    const after = await db.tasks.get(t.id)
+    expect(after).toBeDefined()
+    expect(after?.completedAt).toBeUndefined()
+    expect(useUndo.getState().current).toBeUndefined()
+  })
+
+  it('Backspace seçili görevi siler ve geri alma çıkar', async () => {
+    const t = await createTask({ title: 'sil', date: '2030-01-01' })
+    useUI.getState().selectTask(t.id)
+    render(<Harness />)
+    await userEvent.keyboard('{Backspace}')
+    await waitFor(async () => expect(await db.tasks.count()).toBe(0))
+    expect(await screen.findByText('Görev silindi')).toBeInTheDocument()
+  })
+
+  it('E görevler sekmesine geçip başlık girişini odaklar', async () => {
+    const t = await createTask({ title: 'düzenle', date: '2030-01-01' })
+    useUI.setState({ tab: 'notes', selectedTaskId: t.id })
+    render(<Harness />)
+    const input = document.createElement('input')
+    input.setAttribute('data-task-title', '')
+    document.body.appendChild(input)
+    await userEvent.keyboard('e')
+    expect(useUI.getState().tab).toBe('tasks')
+    await waitFor(() => expect(input).toHaveFocus())
+    input.remove()
+  })
+
+  it('Esc önce overlay kapatır, seçimi korur; ikinci Esc seçimi temizler', async () => {
+    useUI.setState({ overlay: 'shortcuts', selectedTaskId: 'abc' })
+    render(<Harness />)
+    await userEvent.keyboard('{Escape}')
+    expect(useUI.getState().overlay).toBeUndefined()
+    expect(useUI.getState().selectedTaskId).toBe('abc')
+    await userEvent.keyboard('{Escape}')
+    expect(useUI.getState().selectedTaskId).toBeUndefined()
+  })
+
   it('Esc seçimi temizler', async () => {
     useUI.getState().selectTask('abc')
     render(<Harness />)
