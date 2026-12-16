@@ -1,6 +1,5 @@
 import type { Note, Tag } from '../../db/types'
-import { formatLongTR } from '../../lib/dates'
-import { plainText } from '../../lib/markdown'
+import { noteDisplayTitle, plainText } from '../../lib/markdown'
 
 interface Node { type?: string; attrs?: { checked?: boolean }; content?: Node[] }
 function countTasks(n: Node | undefined, acc = { done: 0, total: 0 }) {
@@ -14,7 +13,7 @@ function countTasks(n: Node | undefined, acc = { done: 0, total: 0 }) {
 }
 
 export function NoteCard({ note, tags, selected, onSelect }: { note: Note; tags: Tag[]; selected: boolean; onSelect: () => void }) {
-  const title = note.kind === 'daily' && note.dailyDate ? formatLongTR(note.dailyDate) : note.title
+  const title = noteDisplayTitle(note)
   const preview = plainText(note.content).replace(/\s+/g, ' ').slice(0, 80)
   const { done, total } = countTasks(note.content as Node)
   return (

@@ -1,5 +1,6 @@
 import type { JSONContent } from '@tiptap/react'
 import type { Note } from '../db/types'
+import { formatLongTR } from './dates'
 
 export interface LinkResolver {
   note(id: string): string | undefined
@@ -65,8 +66,12 @@ export function toMarkdown(content: JSONContent | null | undefined, resolve: Lin
   return (content.content ?? []).map((b) => block(b, resolve, '')).join('\n\n')
 }
 
+export function noteDisplayTitle(note: Pick<Note, 'title' | 'kind' | 'dailyDate'>): string {
+  return note.kind === 'daily' && note.dailyDate ? formatLongTR(note.dailyDate) : note.title
+}
+
 export function noteFileName(note: Note): string {
-  const slug = note.title.replace(/[/\\:*?"<>|]/g, '').trim().replace(/\s+/g, '-')
+  const slug = noteDisplayTitle(note).replace(/[/\\:*?"<>|]/g, '').trim().replace(/\s+/g, '-')
   return `${slug || 'not'}.md`
 }
 

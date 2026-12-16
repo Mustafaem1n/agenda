@@ -5,11 +5,11 @@ import TaskList from '@tiptap/extension-task-list'
 import TaskItem from '@tiptap/extension-task-item'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
-import { deleteNote, getOrCreateDailyNote, updateNote } from '../../db/repo'
+import { deleteNote, ensureTags, getOrCreateDailyNote, updateNote } from '../../db/repo'
 import type { ID, LocalDate, Note } from '../../db/types'
 import { formatLongTR } from '../../lib/dates'
 import { downloadBlob } from '../../lib/download'
-import { noteFileName, toMarkdown } from '../../lib/markdown'
+import { noteDisplayTitle, noteFileName, toMarkdown } from '../../lib/markdown'
 import { useUI } from '../../state/ui'
 import { useUndo } from '../tasks/UndoToast'
 import { NoteLink, TaskLink } from './linkNodes'
@@ -39,7 +39,7 @@ function detect(editor: Editor): Suggest | null {
   const n = /\[\[([^[\]]*)$/.exec(before)
   if (n) return { kind: 'note', query: n[1], from: from - n[0].length, to: from }
   const t = /(?:^|[\s￼])@([^@]*)$/.exec(before)
-  if (t) return { kind: 'task', query: t[1], from: from - t[1].length - 1, to: from }
+  if (t && t[1] !== '' && !/^\s/.test(t[1])) return { kind: 'task', query: t[1], from: from - t[1].length - 1, to: from }
   return null
 }
 
@@ -71,6 +71,8 @@ function NoteBody({ note, date }: { note?: Note; date?: LocalDate }) {
   const compact = date !== undefined
   const notes = useLiveQuery(() => db.notes.toArray(), [])
   const tasks = useLiveQuery(() => db.tasks.toArray(), [])
+  const allTags = useLiveQuery(() => db.tags.toArray(), [])
+  const [tagDraft, setTagDraft] = useState('')
   const live = useLiveQuery(async () => (note ? await db.notes.get(note.id) : undefined), [note?.id])
   const cur = live ?? note
   const selectNote = useUI((s) => s.selectNote)
@@ -118,7 +120,7 @@ function NoteBody({ note, date }: { note?: Note; date?: LocalDate }) {
       sug.kind === 'note'
         ? dataRef.current.notes
             .filter((n) => n.id !== noteRef.current?.id)
-            .map((n) => ({ id: n.id, title: n.kind === 'daily' && n.dailyDate ? formatLongTR(n.dailyDate) : n.title }))
+            .map((n) => ({ id: n.id, title: noteDisplayTitle(n) }))
         : dataRef.current.tasks
     return pool.filter((i) => lower(i.title).includes(q)).slice(0, 6)
   })()
@@ -188,19 +190,26 @@ function NoteBody({ note, date }: { note?: Note; date?: LocalDate }) {
     if (wasEmpty && cur && cur.kind === 'free' && editor.isActive('taskList')) void patchNote({ kind: 'list' })
   }
 
+  const addTag = async () => {
+    const name = tagDraft.trim().replace(/^#/, '')
+    if (!name || !cur) return
+    const [id] = await ensureTags([name])
+    if (!cur.tagIds.includes(id)) await patchNote({ tagIds: [...cur.tagIds, id] })
+    setTagDraft('')
+  }
+
   const exportMd = () => {
     if (!editor || !cur) return
-    const nm = new Map(dataRef.current.notes.map((n) => [n.id, n.title]))
+    const nm = new Map(dataRef.current.notes.map((n) => [n.id, noteDisplayTitle(n)]))
     const tm = new Map(dataRef.current.tasks.map((t) => [t.id, t.title]))
     const md = toMarkdown(editor.getJSON(), { note: (id) => nm.get(id), task: (id) => tm.get(id) })
-    downloadBlob(noteFileName(cur), new Blob([`# ${title}\n\n${md}\n`], { type: 'text/markdown' }))
+    downloadBlob(noteFileName(cur), new Blob([`# ${noteDisplayTitle({ ...cur, title })}\n\n${md}\n`], { type: 'text/markdown' }))
   }
 
   const remove = async () => {
     if (!cur) return
-    clearTimeout(timer.current)
-    pending.current = {}
-    const snapshot = cur
+    await flush()
+    const snapshot = (await db.notes.get(cur.id)) ?? cur
     await deleteNote(snapshot.id)
     selectNote(undefined)
     push('Not silindi', async () => {
@@ -233,6 +242,24 @@ function NoteBody({ note, date }: { note?: Note; date?: LocalDate }) {
               onBlur={() => void flush()}
             />
           )
+      )}
+      {!compact && cur && (
+        <div className="note-tags" aria-label="Etiketler">
+          {(allTags ?? []).filter((t) => cur.tagIds.includes(t.id)).map((t) => (
+            <span key={t.id} className="chip">
+              #{t.name}{' '}
+              <button type="button" className="note-tag-x" aria-label={`Etiketi kaldır: ${t.name}`} onClick={() => void patchNote({ tagIds: cur.tagIds.filter((x) => x !== t.id) })}>×</button>
+            </span>
+          ))}
+          <input
+            className="dashed-input note-tag-input"
+            aria-label="Etiket ekle"
+            placeholder="#etiket"
+            value={tagDraft}
+            onChange={(e) => setTagDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void addTag() } }}
+          />
+        </div>
       )}
       <div className="note-toolbar" role="toolbar" aria-label="Biçim">
         {btn('B', !!editor?.isActive('bold'), () => editor?.chain().focus().toggleBold().run(), 'Kalın')}

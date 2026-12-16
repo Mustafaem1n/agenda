@@ -3,6 +3,7 @@ import { db } from '../../db/db'
 import { addMonthsLabel } from './label'
 import { useUI, type CalView } from '../../state/ui'
 import { weekStart, addDays } from '../../lib/dates'
+import { noteDisplayTitle } from '../../lib/markdown'
 import { MonthView } from './MonthView'
 import { TimeGrid } from './TimeGrid'
 
@@ -41,7 +42,7 @@ export function CalendarTab() {
           <ul>
             {pinned.map((n) => (
               <li key={n.id}>
-                <button type="button" className="note-link-btn" onClick={() => { selectNote(n.id); setTab('notes') }}>{n.title}</button>
+                <button type="button" className="note-link-btn" onClick={() => { selectNote(n.id); setTab('notes') }}>{noteDisplayTitle(n)}</button>
               </li>
             ))}
           </ul>

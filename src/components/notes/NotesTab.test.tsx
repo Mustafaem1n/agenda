@@ -116,4 +116,83 @@ describe('NotesTab', () => {
     await useUndo.getState().current?.undo()
     expect((await db.notes.get(n.id))?.title).toBe('Silinecek')
   })
+
+  it('etiket ekleyince süzgeç çipi çıkar ve yalnız o notu gösterir', async () => {
+    const user = userEvent.setup()
+    const a = await createNote({ title: 'Etiketli' })
+    await createNote({ title: 'Etiketsiz' })
+    useUI.setState({ selectedNoteId: a.id })
+    render(<Both />)
+    await user.type(await screen.findByLabelText('Etiket ekle'), 'ev{Enter}')
+    const chip = await screen.findByRole('button', { name: '#ev' })
+    await user.click(chip)
+    await waitFor(() => expect(screen.queryByText('Etiketsiz')).not.toBeInTheDocument())
+    expect(screen.getAllByText('Etiketli').length).toBeGreaterThan(0)
+  })
+
+  it('debounce sırasında not değişirse yazı yalnız ilk nota gider', async () => {
+    const user = userEvent.setup()
+    const a = await createNote({ title: 'A' })
+    const b = await createNote({ title: 'B' })
+    const { rerender } = render(<NoteEditor noteId={a.id} />)
+    await user.click(await screen.findByLabelText('Not içeriği'))
+    await user.keyboard('sadece-a')
+    rerender(<NoteEditor noteId={b.id} />)
+    await waitFor(async () => expect(JSON.stringify((await db.notes.get(a.id))?.content)).toContain('sadece-a'), { timeout: 3000 })
+    await screen.findByDisplayValue('B')
+    expect((await db.notes.get(b.id))?.content).toBeNull()
+  })
+
+  it('unmount bekleyen yazıyı kaydeder', async () => {
+    const user = userEvent.setup()
+    const a = await createNote({ title: 'A' })
+    const { unmount } = render(<NoteEditor noteId={a.id} />)
+    await user.click(await screen.findByLabelText('Not içeriği'))
+    await user.keyboard('bekleyen')
+    unmount()
+    await waitFor(async () => expect(JSON.stringify((await db.notes.get(a.id))?.content)).toContain('bekleyen'), { timeout: 3000 })
+  })
+
+  describe('@ görev önerisi', () => {
+    const setup = async () => {
+      const user = userEvent.setup()
+      await createTask({ title: 'Rapor taslağı' })
+      const holder = await createNote({ title: 'Tutan' })
+      render(<NoteEditor noteId={holder.id} />)
+      await user.click(await screen.findByLabelText('Not içeriği'))
+      return { user, ed: screen.getByLabelText('Not içeriği') }
+    }
+    it('@Rap listeyi açar, Enter taskLink ekler', async () => {
+      const { user, ed } = await setup()
+      await user.keyboard('@Rap')
+      expect(await screen.findByRole('option', { name: 'Rapor taslağı' }, { timeout: 4000 })).toBeInTheDocument()
+      await user.keyboard('{Enter}')
+      await waitFor(() => expect(ed).toHaveTextContent('@Rapor taslağı'), { timeout: 4000 })
+    })
+    it('a@b.com listeyi açmaz', async () => {
+      const { user } = await setup()
+      await user.keyboard('a@b.com')
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    })
+    it('"foo @ " + Enter bağlantı eklemez', async () => {
+      const { user, ed } = await setup()
+      await user.keyboard('foo @ {Enter}')
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+      expect(ed.querySelector('[data-link-kind]')).toBeNull()
+    })
+    it('Esc listeyi kapatır', async () => {
+      const { user } = await setup()
+      await user.keyboard('@Rap')
+      await screen.findByRole('listbox', {}, { timeout: 4000 })
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    })
+  })
+
+  it('günlük not bağlantısı ve kartı uzun tarih başlığını gösterir', async () => {
+    const d = await createNote({ title: '2026-12-16', kind: 'daily', dailyDate: '2026-12-16' })
+    render(<NotesTab />)
+    expect(await screen.findByText(/16 Aralık 2026/)).toBeInTheDocument()
+    expect(d.title).toBe('2026-12-16')
+  })
 })

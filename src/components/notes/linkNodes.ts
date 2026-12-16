@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { Node, NodeViewWrapper, ReactNodeViewRenderer, mergeAttributes, type NodeViewProps } from '@tiptap/react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
+import { noteDisplayTitle } from '../../lib/markdown'
 import { useUI } from '../../state/ui'
 
 type Kind = 'note' | 'task'
@@ -10,7 +11,11 @@ function LinkView({ node, kind }: { node: NodeViewProps['node']; kind: Kind }) {
   const id = String(node.attrs.id)
   // undefined = yükleniyor, null = silinmiş
   const name = useLiveQuery(
-    async () => ((kind === 'note' ? await db.notes.get(id) : await db.tasks.get(id))?.title ?? null),
+    async () => {
+      if (kind === 'task') return (await db.tasks.get(id))?.title ?? null
+      const n = await db.notes.get(id)
+      return n ? noteDisplayTitle(n) : null
+    },
     [id, kind],
   )
   const selectNote = useUI((s) => s.selectNote)
