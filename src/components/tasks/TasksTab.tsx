@@ -1,15 +1,18 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
-import type { LocalDate, Task } from '../../db/types'
-import { addDays, formatTR, toLocalDate } from '../../lib/dates'
-import { isOccurrenceDone, occurrences, overdueTasks } from '../../lib/recurrence'
+import type { LocalDate, Priority, Task } from '../../db/types'
+import { addDays, formatTR } from '../../lib/dates'
+import { isOccurrenceDone, overdueTasks, visibleOccurrences } from '../../lib/recurrence'
+import { useToday } from '../../state/useToday'
 import { TaskRow } from './TaskRow'
 import { toggleTask as toggle } from './toggleTask'
 import { markSeen } from '../../db/repo'
 import { parseReminderKey } from '../../lib/reminders'
 
 interface Row { task: Task; date?: LocalDate; missedCount?: number }
+
+const PRIORITIES: [Priority, string][] = [[1, 'Yüksek'], [2, 'Orta'], [3, 'Düşük']]
 
 const byDateTime = (a: Row, b: Row) =>
   (a.date ?? '').localeCompare(b.date ?? '') || (a.task.start ?? '99:99').localeCompare(b.task.start ?? '99:99')
@@ -19,11 +22,14 @@ export function TasksTab() {
   const tags = useLiveQuery(() => db.tags.toArray(), [])
   const missedLogs = useLiveQuery(() => db.reminderLog.filter((l) => l.missed === true && l.seenAt === undefined).toArray(), [])
   const [tagFilter, setTagFilter] = useState<string | undefined>()
+  const [priorityFilter, setPriorityFilter] = useState<Priority | undefined>()
+  const today = useToday()
   if (!tasks || !tags) return <p>Yükleniyor…</p>
 
-  const today = toLocalDate(new Date())
   const horizon = addDays(today, 7)
-  const visible = tagFilter ? tasks.filter((t) => t.tagIds.includes(tagFilter)) : tasks
+  const visible = tasks.filter(
+    (t) => (!tagFilter || t.tagIds.includes(tagFilter)) && (!priorityFilter || t.priority === priorityFilter),
+  )
 
   const overdue = overdueTasks(visible, today).map((o): Row => ({ task: o.task, date: o.latest, missedCount: o.missedCount }))
   const todayRows: Row[] = []
@@ -35,7 +41,7 @@ export function TasksTab() {
       continue
     }
     if (task.recurrence) {
-      for (const d of occurrences(task, today, horizon)) {
+      for (const d of visibleOccurrences(task, today, horizon)) {
         ;(d === today ? todayRows : upcoming).push({ task, date: d })
       }
     } else if (task.completedAt === undefined) {
@@ -67,7 +73,7 @@ export function TasksTab() {
   const missedItems = (missedLogs ?? []).flatMap((l) => {
     const { taskId, occDate } = parseReminderKey(l.key)
     const task = tasks.find((t) => t.id === taskId)
-    return task && !isOccurrenceDone(task, occDate) ? [{ key: l.key, task, occDate }] : []
+    return task && !isOccurrenceDone(task, occDate) && !task.skipped.includes(occDate) ? [{ key: l.key, task, occDate }] : []
   })
   const section = (title: string, rows: Row[], showDate = false) =>
     rows.length === 0 ? null : (
@@ -106,6 +112,21 @@ export function TasksTab() {
             onClick={() => setTagFilter(tagFilter === t.id ? undefined : t.id)}
           >
             #{t.name}
+          </button>
+        ))}
+      </div>
+      <div className="tag-filter" role="group" aria-label="Öncelik süzgeci">
+        <span>Öncelik:</span>{' '}
+        <button type="button" className="chip" aria-pressed={!priorityFilter} onClick={() => setPriorityFilter(undefined)}>Tümü</button>{' '}
+        {PRIORITIES.map(([p, label]) => (
+          <button
+            key={p}
+            type="button"
+            className="chip"
+            aria-pressed={priorityFilter === p}
+            onClick={() => setPriorityFilter(priorityFilter === p ? undefined : p)}
+          >
+            {label}
           </button>
         ))}
       </div>

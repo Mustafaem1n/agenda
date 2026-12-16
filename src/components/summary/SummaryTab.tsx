@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
-import { addDays, toLocalDate, weekStart } from '../../lib/dates'
+import { addDays, dayDiff, weekStart } from '../../lib/dates'
+import { useToday } from '../../state/useToday'
 import { weeklyStats } from '../../lib/stats'
 import { ShortcutCard } from '../shortcuts/ShortcutCard'
 import { BackupPanel } from './BackupPanel'
@@ -9,14 +10,14 @@ import { Habits } from './Habits'
 import { WeeklyStats, weekLabel } from './WeeklyStats'
 
 export function SummaryLeft() {
-  const today = toLocalDate(new Date())
+  const today = useToday()
   const [week, setWeek] = useState(weekStart(today))
   const tasks = useLiveQuery(() => db.tasks.toArray(), [])
   const notes = useLiveQuery(() => db.notes.toArray(), [])
   const tags = useLiveQuery(() => db.tags.toArray(), [])
   if (!tasks || !notes || !tags) return <p>Yükleniyor…</p>
   const stats = weeklyStats(tasks, notes, tags, week, today)
-  const todayIndex = today >= week && today <= addDays(week, 6) ? Math.round((Date.parse(today) - Date.parse(week)) / 86400000) : -1
+  const todayIndex = today >= week && today <= addDays(week, 6) ? dayDiff(week, today) : -1
   return (
     <div className="summary-left">
       <div className="cal-head">
@@ -31,7 +32,7 @@ export function SummaryLeft() {
 }
 
 export function SummaryRight() {
-  const today = toLocalDate(new Date())
+  const today = useToday()
   return (
     <div className="summary-right">
       <Habits today={today} />

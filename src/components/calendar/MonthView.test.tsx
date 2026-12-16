@@ -122,6 +122,33 @@ describe('following semantiği', () => {
   })
 })
 
+describe('seri kaydırma tutarlılığı', () => {
+  const daily = { freq: 'daily' as const, end: { type: 'never' as const } }
+  it('bundan sonrakiler ilk örnekte: yerinde kayar, boş seri kalmaz', async () => {
+    const t = await createTask({ title: 'ilk', date: '2026-12-10', recurrence: daily, completions: ['2026-12-11'] })
+    await moveTaskToDate(t, '2026-12-10', '2026-12-12', async () => 'following')
+    expect(await db.tasks.count()).toBe(1)
+    const got = await db.tasks.get(t.id)
+    expect(got?.date).toBe('2026-12-12')
+    expect(got?.recurrence?.end).toEqual({ type: 'never' })
+    expect(got?.completions).toEqual(['2026-12-13'])
+  })
+  it('bundan sonrakiler: yeni seriye geçen tamamlananlar birlikte kayar', async () => {
+    const t = await createTask({ title: 'k', date: '2026-12-10', recurrence: daily, completions: ['2026-12-11', '2026-12-16', '2026-12-17'] })
+    await moveTaskToDate(t, '2026-12-16', '2026-12-18', async () => 'following')
+    const next = (await db.tasks.toArray()).find((x) => x.id !== t.id)
+    expect(next?.completions).toEqual(['2026-12-18', '2026-12-19'])
+    expect((await db.tasks.get(t.id))?.completions).toEqual(['2026-12-11', '2026-12-16', '2026-12-17'])
+  })
+  it('hepsi: haftalık seride gün de kayar', async () => {
+    const t = await createTask({ title: 'w', date: '2026-12-01', recurrence: { freq: 'weekly', byWeekday: [2], end: { type: 'never' } } })
+    await moveTaskToDate(t, '2026-12-22', '2026-12-24', async () => 'all')
+    const got = await db.tasks.get(t.id)
+    expect(got?.date).toBe('2026-12-03')
+    expect(got?.recurrence?.byWeekday).toEqual([4])
+  })
+})
+
 describe('DayPage günlük not', () => {
   it('gün değişince not sızmaz', async () => {
     await db.notes.add({ id: 'n1', title: 'x', kind: 'daily', dailyDate: '2026-12-16', pinned: false, tagIds: [], content: toDocT('A notu'), createdAt: 1, updatedAt: 1 })

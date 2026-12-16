@@ -141,6 +141,8 @@ h1, h2, h3, h4 {
 .task-check { width: 18px; height: 18px; accent-color: var(--ink); }
 .task-section h3 { margin: 12px 0 4px; }
 .tag-filter .chip { font: inherit; font-size: 12px; color: var(--ink); background: transparent; cursor: pointer; }
+.tag-filter .chip[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+.tag-filter + .tag-filter { margin-top: 6px; font-size: 12px; }
 .task-detail { display: flex; flex-direction: column; gap: 10px; }
 .task-detail label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
 .task-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }

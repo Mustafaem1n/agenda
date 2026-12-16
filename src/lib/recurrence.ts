@@ -1,5 +1,5 @@
 import type { LocalDate, Recurrence, Task } from '../db/types'
-import { addDays } from './dates'
+import { addDays, dayDiff } from './dates'
 
 export type Overdue = { task: Task; latest: LocalDate; missedCount: number }
 type NewTask = Omit<Task, 'id' | 'createdAt' | 'updatedAt'>
@@ -55,6 +55,12 @@ export function occurrences(task: Task, from: LocalDate, to: LocalDate): LocalDa
   return series(task, to).filter((d) => d >= from)
 }
 
+/** Görünen örnekler: atlanmış/ayrılmış örnekler düşülür. */
+export function visibleOccurrences(task: Task, from: LocalDate, to: LocalDate): LocalDate[] {
+  const all = occurrences(task, from, to)
+  return task.recurrence ? all.filter((d) => !task.skipped.includes(d)) : all
+}
+
 export function isOccurrenceDone(task: Task, date: LocalDate): boolean {
   return task.recurrence ? task.completions.includes(date) : task.completedAt !== undefined
 }
@@ -89,9 +95,10 @@ export function completeOccurrence(
   nowMs: number,
 ): Partial<Task> {
   if (!task.recurrence) return { completedAt: nowMs }
-  void today
+  // Yalnızca bugünden önceki kapanmamış örnekler kendiliğinden atlanır.
+  const limit = addDays(date < today ? date : today, -1)
   const older = task.date
-    ? occurrences(task, task.date, addDays(date, -1)).filter((d) => !isClosed(task, d))
+    ? occurrences(task, task.date, limit).filter((d) => !isClosed(task, d))
     : []
   return {
     completions: task.completions.includes(date) ? task.completions : [...task.completions, date],
@@ -111,10 +118,15 @@ export function splitSeries(
 ): { original: Partial<Task>; next: NewTask } {
   const rec = task.recurrence
   if (!rec) throw new Error('splitSeries: görev tekrarlı değil')
+  const cutEnd = addDays(from, -1)
+  const before = task.date ? occurrences(task, task.date, cutEnd).length : 0
   let nextEnd = rec.end
-  if (rec.end.type === 'count' && task.date) {
-    const before = occurrences(task, task.date, addDays(from, -1)).length
+  let originalEnd: Recurrence['end'] = { type: 'until', date: cutEnd }
+  if (rec.end.type === 'count') {
     nextEnd = { type: 'count', count: Math.max(1, rec.end.count - before) }
+    originalEnd = { type: 'count', count: Math.max(1, Math.min(rec.end.count, before)) }
+  } else if (rec.end.type === 'until' && rec.end.date < cutEnd) {
+    originalEnd = rec.end
   }
   const rest = stripMeta(task)
   // Materialize implicit defaults from the original start so the series does not drift.
@@ -125,7 +137,7 @@ export function splitSeries(
     if (rec.freq === 'weekly' && !base.byWeekday?.length) base.byWeekday = [isoWeekday(task.date)]
   }
   return {
-    original: { recurrence: { ...rec, end: { type: 'until', date: addDays(from, -1) } } },
+    original: { recurrence: { ...rec, end: originalEnd } },
     next: {
       ...rest,
       date: from,
@@ -153,4 +165,57 @@ export function detachOccurrence(
       completedAt: undefined,
     },
   }
+}
+
+type SeriesFields = Pick<Task, 'date' | 'completions' | 'skipped' | 'recurrence'>
+
+/** Seriyi bütünüyle `delta` gün kaydırır: başlangıç, tamamlanan/atlanan tarihler, UNTIL, hafta günleri ve ayın günü. */
+export function shiftSeries(task: SeriesFields, delta: number): Partial<Task> {
+  const patch: Partial<Task> = {
+    date: task.date ? addDays(task.date, delta) : task.date,
+    completions: task.completions.map((d) => addDays(d, delta)),
+    skipped: task.skipped.map((d) => addDays(d, delta)),
+  }
+  const rec = task.recurrence
+  if (rec) {
+    const next: Recurrence = { ...rec }
+    if (rec.end.type === 'until') next.end = { type: 'until', date: addDays(rec.end.date, delta) }
+    if (rec.freq === 'weekly' && rec.byWeekday?.length) {
+      next.byWeekday = rec.byWeekday.map((w) => ((((w - 1 + delta) % 7) + 7) % 7) + 1)
+    }
+    if (rec.freq === 'monthly' && rec.byMonthDay !== undefined && patch.date) {
+      next.byMonthDay = parts(patch.date)[2]
+    }
+    patch.recurrence = next
+  }
+  return patch
+}
+
+/**
+ * "Bundan sonrakiler" taşıma: `occDate` ve sonrasındaki örnekler `newDate`'e kayan yeni seriye geçer.
+ * Kesim serinin ilk örneğinde veya öncesindeyse null döner; çağıran "Hepsi" olarak uygular.
+ */
+export function moveFollowing(
+  task: Task,
+  occDate: LocalDate,
+  newDate: LocalDate,
+): { original: Partial<Task>; next: NewTask } | null {
+  if (!task.recurrence || !task.date) return null
+  const cut = occDate < newDate ? occDate : newDate
+  if (cut <= task.date) return null
+  const { next } = splitSeries(task, occDate)
+  const { original } = splitSeries(task, cut)
+  return { original, next: { ...next, ...shiftSeries(next, dayDiff(occDate, newDate)) } }
+}
+
+/** Tekrarlı görevden silme: güncelleme yaması ya da görevin tamamen silinmesi ('delete'). */
+export function deleteScopePatch(
+  task: Task,
+  date: LocalDate,
+  scope: 'one' | 'following' | 'all',
+): Partial<Task> | 'delete' {
+  if (!task.recurrence || !task.date || scope === 'all') return 'delete'
+  if (scope === 'one') return { skipped: task.skipped.includes(date) ? task.skipped : [...task.skipped, date] }
+  if (date <= task.date) return 'delete'
+  return splitSeries(task, date).original
 }

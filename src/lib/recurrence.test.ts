@@ -7,6 +7,10 @@ import {
   completeOccurrence,
   splitSeries,
   detachOccurrence,
+  visibleOccurrences,
+  shiftSeries,
+  moveFollowing,
+  deleteScopePatch,
 } from './recurrence'
 
 function mk(date: string | undefined, recurrence?: Recurrence, extra: Partial<Task> = {}): Task {
@@ -129,5 +133,97 @@ describe('split / detach', () => {
     expect(single.date).toBe('2026-12-05')
     expect(single.recurrence).toBeUndefined()
     expect(single.completions).toEqual([])
+  })
+})
+
+describe('visibleOccurrences', () => {
+  it('atlanmış (ayrılmış) örnekleri düşürür', () => {
+    const t = mk('2026-12-01', daily, { skipped: ['2026-12-02'] })
+    expect(visibleOccurrences(t, '2026-12-01', '2026-12-03')).toEqual(['2026-12-01', '2026-12-03'])
+  })
+  it('tekrarsız görev', () => {
+    expect(visibleOccurrences(mk('2026-12-05'), '2026-12-01', '2026-12-31')).toEqual(['2026-12-05'])
+  })
+})
+
+describe('completeOccurrence bugün sınırı', () => {
+  it('yarını tamamlamak bugünü atlamaz', () => {
+    const t = mk('2026-12-13', daily)
+    const patch = completeOccurrence(t, '2026-12-17', '2026-12-16', 1)
+    expect(patch.completions).toEqual(['2026-12-17'])
+    expect(patch.skipped).toEqual(['2026-12-13', '2026-12-14', '2026-12-15'])
+  })
+  it('gelecekteki örnekler atlanmaz', () => {
+    const t = mk('2026-12-20', daily)
+    expect(completeOccurrence(t, '2026-12-22', '2026-12-16', 1).skipped).toEqual([])
+  })
+})
+
+describe('shiftSeries', () => {
+  it('başlangıç, tamamlananlar, atlananlar ve UNTIL birlikte kayar', () => {
+    const t = mk('2026-12-01', { freq: 'daily', end: { type: 'until', date: '2026-12-10' } }, { completions: ['2026-12-02'], skipped: ['2026-12-03'] })
+    expect(shiftSeries(t, 2)).toEqual({
+      date: '2026-12-03',
+      completions: ['2026-12-04'],
+      skipped: ['2026-12-05'],
+      recurrence: { freq: 'daily', end: { type: 'until', date: '2026-12-12' } },
+    })
+  })
+  it('haftalık günler ve aylık gün kayar', () => {
+    const w = mk('2026-12-07', { freq: 'weekly', byWeekday: [1, 3], end: { type: 'never' } })
+    expect(shiftSeries(w, 2).recurrence!.byWeekday).toEqual([3, 5])
+    expect(shiftSeries(w, -1).recurrence!.byWeekday).toEqual([7, 2])
+    const m = mk('2026-12-15', { freq: 'monthly', byMonthDay: 15, end: { type: 'never' } })
+    expect(shiftSeries(m, 3).recurrence!.byMonthDay).toBe(18)
+  })
+})
+
+describe('moveFollowing', () => {
+  it('kesimden sonraki tamamlanan/atlananlar yeni seriye kayarak geçer', () => {
+    const t = mk('2026-12-01', daily, { completions: ['2026-12-02', '2026-12-10', '2026-12-11'], skipped: ['2026-12-12'] })
+    const r = moveFollowing(t, '2026-12-10', '2026-12-12')!
+    expect(r.original.recurrence!.end).toEqual({ type: 'until', date: '2026-12-09' })
+    expect(r.next.date).toBe('2026-12-12')
+    expect(r.next.completions).toEqual(['2026-12-12', '2026-12-13'])
+    expect(r.next.skipped).toEqual(['2026-12-14'])
+  })
+  it('öne taşımada eski seri yeni tarihten önce biter', () => {
+    const t = mk('2026-12-01', { freq: 'weekly', byWeekday: [3], end: { type: 'never' } })
+    const r = moveFollowing(t, '2026-12-16', '2026-12-14')!
+    expect(r.original.recurrence!.end).toEqual({ type: 'until', date: '2026-12-13' })
+    expect(r.next.date).toBe('2026-12-14')
+    expect(r.next.recurrence!.byWeekday).toEqual([1])
+  })
+  it('ilk örnekte veya öncesinde kesim null döner (çağıran Hepsi uygular)', () => {
+    const t = mk('2026-12-01', daily)
+    expect(moveFollowing(t, '2026-12-01', '2026-12-03')).toBeNull()
+    expect(moveFollowing(t, '2026-12-03', '2026-11-30')).toBeNull()
+  })
+  it('sayılı seride eski seri sayısı korunur', () => {
+    const t = mk('2026-12-01', { freq: 'daily', end: { type: 'count', count: 10 } })
+    const r = moveFollowing(t, '2026-12-04', '2026-12-06')!
+    expect(r.original.recurrence!.end).toEqual({ type: 'count', count: 3 })
+    expect(r.next.recurrence!.end).toEqual({ type: 'count', count: 7 })
+  })
+})
+
+describe('splitSeries sayılı seri', () => {
+  it('kesim seri bitiminden sonraysa eski seri uzamaz', () => {
+    const t = mk('2026-12-01', { freq: 'daily', end: { type: 'count', count: 3 } })
+    expect(splitSeries(t, '2026-12-10').original.recurrence!.end).toEqual({ type: 'count', count: 3 })
+  })
+})
+
+describe('deleteScopePatch', () => {
+  const t = mk('2026-12-01', daily, { skipped: ['2026-12-02'] })
+  it('sadece bu: örnek atlanır', () => {
+    expect(deleteScopePatch(t, '2026-12-05', 'one')).toEqual({ skipped: ['2026-12-02', '2026-12-05'] })
+  })
+  it('bundan sonrakiler: UNTIL bir gün öncesi', () => {
+    expect(deleteScopePatch(t, '2026-12-05', 'following')).toEqual({ recurrence: { freq: 'daily', end: { type: 'until', date: '2026-12-04' } } })
+  })
+  it('ilk örnekten itibaren veya hepsi: görev silinir', () => {
+    expect(deleteScopePatch(t, '2026-12-01', 'following')).toBe('delete')
+    expect(deleteScopePatch(t, '2026-12-05', 'all')).toBe('delete')
   })
 })

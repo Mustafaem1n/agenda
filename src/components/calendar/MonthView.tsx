@@ -3,9 +3,10 @@ import { DndContext, MouseSensor, TouchSensor, useDraggable, useDroppable, useSe
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
 import type { LocalDate, Tag, Task } from '../../db/types'
-import { isoWeek, monthGrid, toLocalDate } from '../../lib/dates'
+import { isoWeek, monthGrid } from '../../lib/dates'
+import { useToday } from '../../state/useToday'
 import { holidaysInRange } from '../../lib/holidays'
-import { occurrences } from '../../lib/recurrence'
+import { visibleOccurrences } from '../../lib/recurrence'
 import { useUI } from '../../state/ui'
 import { ScopeDialog, type Scope } from '../tasks/ScopeDialog'
 import { handleDrop } from './moveTask'
@@ -15,8 +16,7 @@ const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']
 export function occurrencesOn(tasks: Task[], from: LocalDate, to: LocalDate): Map<LocalDate, Task[]> {
   const map = new Map<LocalDate, Task[]>()
   for (const t of tasks) {
-    for (const d of occurrences(t, from, to)) {
-      if (t.recurrence && t.skipped.includes(d)) continue
+    for (const d of visibleOccurrences(t, from, to)) {
       const list = map.get(d) ?? []
       list.push(t)
       map.set(d, list)
@@ -83,6 +83,7 @@ export function MonthView() {
   const selectedDate = useUI((s) => s.selectedDate)
   const tasks = useLiveQuery(() => db.tasks.toArray(), [])
   const tagList = useLiveQuery(() => db.tags.toArray(), [])
+  const today = useToday()
   const [scopeAsk, setScopeAsk] = useState(false)
   const resolver = useRef<((s: Scope | null) => void) | undefined>(undefined)
   const sensors = useSensors(
@@ -93,7 +94,6 @@ export function MonthView() {
   const rows = monthGrid(y, m - 1)
   const first = rows[0][0]
   const last = rows[rows.length - 1][6]
-  const today = toLocalDate(new Date())
   const byDate = occurrencesOn(tasks ?? [], first, last)
   const holidays = holidaysInRange(first, last)
   const tags = new Map((tagList ?? []).map((t) => [t.id, t]))

@@ -1,14 +1,10 @@
 import { db } from '../../db/db'
 import { createTask, updateTask } from '../../db/repo'
 import type { LocalDate, LocalTime, Task } from '../../db/types'
-import { addDays, fromLocal, minutesOf } from '../../lib/dates'
+import { dayDiff, minutesOf } from '../../lib/dates'
 import { DEFAULT_DURATION_MIN, fitRange } from './gridMath'
-import { detachOccurrence, splitSeries } from '../../lib/recurrence'
+import { detachOccurrence, moveFollowing, shiftSeries } from '../../lib/recurrence'
 import type { Scope } from '../tasks/ScopeDialog'
-
-const dayDiff = (a: LocalDate, b: LocalDate) => Math.round((fromLocal(b).getTime() - fromLocal(a).getTime()) / 86400000)
-
-const isoDow = (d: LocalDate) => ((fromLocal(d).getDay() + 6) % 7) + 1
 
 export async function moveTaskToDate(
   task: Task,
@@ -49,31 +45,18 @@ async function moveCore(
     const { original, single } = detachOccurrence(task, occDate)
     await updateTask(task.id, original)
     await createTask({ ...single, date: newDate, ...times })
-  } else if (scope === 'following') {
-    const cut = occDate < newDate ? occDate : newDate
-    const { original, next } = splitSeries(task, cut)
-    const rec = { ...next.recurrence! }
-    if (rec.freq === 'weekly') {
-      const delta = isoDow(newDate) - isoDow(occDate)
-      rec.byWeekday = (rec.byWeekday ?? []).map((w) => ((((w - 1 + delta) % 7) + 7) % 7) + 1)
-    } else if (rec.freq === 'monthly') {
-      rec.byMonthDay = Number(newDate.slice(8))
-    }
-    await updateTask(task.id, original)
-    await createTask({ ...next, date: newDate, recurrence: rec, ...times })
-  } else if (task.date) {
-    const delta = dayDiff(occDate, newDate)
-    const patch: Partial<Task> = {
-      ...times,
-      date: addDays(task.date, delta),
-      completions: task.completions.map((d) => addDays(d, delta)),
-      skipped: task.skipped.map((d) => addDays(d, delta)),
-    }
-    if (task.recurrence.end.type === 'until') {
-      patch.recurrence = { ...task.recurrence, end: { type: 'until', date: addDays(task.recurrence.end.date, delta) } }
-    }
-    await updateTask(task.id, patch)
+    return
   }
+  if (scope === 'following') {
+    const split = moveFollowing(task, occDate, newDate)
+    if (split) {
+      await updateTask(task.id, split.original)
+      await createTask({ ...split.next, ...times })
+      return
+    }
+  }
+  // 'all' ya da ilk örnekten başlayan 'following': seri yerinde kayar
+  await updateTask(task.id, { ...shiftSeries(task, dayDiff(occDate, newDate)), ...times })
 }
 
 /** dnd-kit onDragEnd verisi: etkin öğe {taskId, occDate}, hedef kimliği tarih. */

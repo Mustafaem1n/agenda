@@ -25,6 +25,11 @@ export function addDays(date: LocalDate, n: number): LocalDate {
   return toLocalDate(new Date(y, m - 1, d + n))
 }
 
+/** a'dan b'ye takvim günü farkı (yaz saati geçişlerinden etkilenmez). */
+export function dayDiff(a: LocalDate, b: LocalDate): number {
+  return Math.round((fromLocal(b).getTime() - fromLocal(a).getTime()) / 86400000)
+}
+
 export function weekStart(date: LocalDate): LocalDate {
   const [y, m, d] = parts(date)
   const dow = new Date(y, m - 1, d).getDay() // 0=Paz

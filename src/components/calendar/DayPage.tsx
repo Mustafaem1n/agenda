@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
 import type { LocalDate } from '../../db/types'
-import { formatLongTR, toLocalDate } from '../../lib/dates'
+import { formatLongTR } from '../../lib/dates'
+import { useToday } from '../../state/useToday'
 import { holidaysOn } from '../../lib/holidays'
 import { NoteEditor } from '../notes/NoteEditor'
 import { TaskRow } from '../tasks/TaskRow'
@@ -10,7 +11,7 @@ import { occurrencesOn } from './MonthView'
 
 export function DayPage({ date }: { date: LocalDate }) {
   const tasks = useLiveQuery(() => db.tasks.toArray(), [])
-  const today = toLocalDate(new Date())
+  const today = useToday()
   const rows = occurrencesOn(tasks ?? [], date, date).get(date) ?? []
   return (
     <div className="day-page">

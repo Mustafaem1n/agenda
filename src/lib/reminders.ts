@@ -1,6 +1,6 @@
 import type { LocalDate, ReminderLog, Task } from '../db/types'
 import { addDays, fromLocal, toLocalDate } from './dates'
-import { isOccurrenceDone, occurrences } from './recurrence'
+import { isOccurrenceDone, visibleOccurrences } from './recurrence'
 
 export type DueReminder = { key: string; task: Task; occDate: LocalDate; offset: number; at: Date }
 
@@ -28,8 +28,8 @@ export function dueReminders(tasks: Task[], logs: ReminderLog[], now: Date, look
     const maxOffset = Math.max(...task.reminders)
     const from = addDays(today, -lookbackDays - 1)
     const to = addDays(today, Math.ceil(maxOffset / 1440) + 1)
-    for (const occDate of occurrences(task, from, to)) {
-      if (isOccurrenceDone(task, occDate) || task.skipped.includes(occDate)) continue
+    for (const occDate of visibleOccurrences(task, from, to)) {
+      if (isOccurrenceDone(task, occDate)) continue
       for (const offset of task.reminders) {
         const at = fireTime(task, occDate, offset)
         if (at.getTime() > nowMs || at.getTime() < oldest) continue
