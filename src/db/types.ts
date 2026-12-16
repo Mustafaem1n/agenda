@@ -67,6 +67,7 @@ export interface ReminderLog {
   firedAt: number
   seenAt?: number
   snoozedUntil?: number
+  missed?: boolean
 }
 export interface Meta {
   key: 'lastBackupAt' | 'notificationAsked'

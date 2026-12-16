@@ -7,6 +7,7 @@ import { DayPage } from './components/calendar/DayPage'
 import { TaskDetailCard } from './components/tasks/TaskDetailCard'
 import { TasksTab } from './components/tasks/TasksTab'
 import { UndoToast } from './components/tasks/UndoToast'
+import { ReminderService } from './components/reminders/ReminderService'
 import { useUI, type Tab } from './state/ui'
 
 const PLACEHOLDERS: Record<Tab, { title: string; left: string; right: string }> = {
@@ -43,6 +44,7 @@ export default function App() {
         }
       />
       <UndoToast />
+      <ReminderService />
       <HelpButton />
       <MobileNav />
     </div>

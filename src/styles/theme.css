@@ -194,3 +194,9 @@ h1, h2, h3, h4 {
 .tray { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .tray h3 { font-size: 13px; margin: 0; }
 .tray-empty { font-size: 12px; opacity: 0.8; margin: 0; }
+
+.reminder-toasts { position: fixed; top: 16px; right: 16px; z-index: 70; display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
+.reminder-toast { position: relative; background: var(--paper); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 4px; padding: 10px 28px 8px 12px; box-shadow: 4px 4px 0 rgba(31, 42, 68, 0.35); }
+.reminder-toast-close { position: absolute; top: 4px; right: 6px; background: none; border: 0; font-size: 18px; line-height: 1; cursor: pointer; color: var(--ink); }
+.reminder-toast-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.missed-list { list-style: none; padding: 0; }

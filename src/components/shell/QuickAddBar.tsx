@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { parseQuickAdd } from '../../lib/quickAdd'
 import * as repo from '../../db/repo'
+import { maybeAskNotificationPermission } from '../../lib/notify'
 import { useUI } from '../../state/ui'
 
 export function QuickAddBar() {
@@ -36,6 +37,7 @@ export function QuickAddBar() {
           recurrence: p.recurrence,
           reminders: p.reminders,
         })
+        if (p.reminders.length > 0) void maybeAskNotificationPermission()
       }
       setText('')
     } catch {

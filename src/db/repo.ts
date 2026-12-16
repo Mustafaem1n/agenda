@@ -145,3 +145,30 @@ export async function getMeta<K extends Meta['key']>(key: K): Promise<Meta['valu
 export async function setMeta(key: Meta['key'], value: Meta['value']): Promise<void> {
   await db.meta.put({ key, value })
 }
+
+/** Hatırlatmayı atomik olarak "al": yalnızca kazanan çağrı true döner (sekmeler arası tek sefer). */
+export async function claimReminder(key: string, nowMs: number, missed = false): Promise<boolean> {
+  return db.transaction('rw', db.reminderLog, async () => {
+    const log = await db.reminderLog.get(key)
+    if (!log) {
+      await db.reminderLog.add({ key, firedAt: nowMs, ...(missed ? { missed: true } : {}) })
+      return true
+    }
+    if (log.snoozedUntil !== undefined && log.snoozedUntil <= nowMs) {
+      await db.reminderLog.update(key, { firedAt: nowMs, snoozedUntil: undefined, seenAt: undefined })
+      return true
+    }
+    return false
+  })
+}
+
+export async function snooze(key: string, minutes: number): Promise<void> {
+  await db.reminderLog.update(key, { snoozedUntil: Date.now() + minutes * 60000 })
+}
+
+export async function markSeen(keys: string[]): Promise<void> {
+  const ts = Date.now()
+  await db.transaction('rw', db.reminderLog, async () => {
+    for (const k of keys) await db.reminderLog.update(k, { seenAt: ts })
+  })
+}

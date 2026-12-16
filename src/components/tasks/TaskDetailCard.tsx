@@ -5,6 +5,7 @@ import { TAG_COLORS, createTask, deleteTask, ensureTags, restoreTask, updateTask
 import type { ID, LocalDate, Priority, Recurrence, Subtask, Task } from '../../db/types'
 import { fromLocal } from '../../lib/dates'
 import { detachOccurrence, splitSeries } from '../../lib/recurrence'
+import { maybeAskNotificationPermission } from '../../lib/notify'
 import { useUI } from '../../state/ui'
 import { Stamp } from '../shell/Stamp'
 import { ScopeDialog, type Scope } from './ScopeDialog'
@@ -62,6 +63,7 @@ function TaskForm({ task, occDate }: { task: Task; occDate?: LocalDate }) {
   }
 
   const save = async () => {
+    if (reminders.length > 0) void maybeAskNotificationPermission()
     const rec = buildRecurrence()
     const recChanged = JSON.stringify(rec) !== JSON.stringify(task.recurrence)
     if (freq && !date) { setError('Tekrarlı görev için tarih gerekli.'); return }

@@ -6,6 +6,9 @@ import { addDays, toLocalDate } from '../../lib/dates'
 import { occurrences, overdueTasks } from '../../lib/recurrence'
 import { TaskRow } from './TaskRow'
 import { toggleTask as toggle } from './toggleTask'
+import { markSeen } from '../../db/repo'
+import { parseReminderKey } from '../../lib/reminders'
+import { formatTR } from '../../lib/dates'
 
 interface Row { task: Task; date?: LocalDate; missedCount?: number }
 
@@ -15,6 +18,7 @@ const byDateTime = (a: Row, b: Row) =>
 export function TasksTab() {
   const tasks = useLiveQuery(() => db.tasks.toArray(), [])
   const tags = useLiveQuery(() => db.tags.toArray(), [])
+  const missedLogs = useLiveQuery(() => db.reminderLog.filter((l) => l.missed === true && l.seenAt === undefined).toArray(), [])
   const [tagFilter, setTagFilter] = useState<string | undefined>()
   if (!tasks || !tags) return <p>Yükleniyor…</p>
 
@@ -61,6 +65,11 @@ export function TasksTab() {
       ))}
     </ul>
   )
+  const missedItems = (missedLogs ?? []).flatMap((l) => {
+    const { taskId, occDate } = parseReminderKey(l.key)
+    const task = tasks.find((t) => t.id === taskId)
+    return task ? [{ key: l.key, task, occDate }] : []
+  })
   const section = (title: string, rows: Row[], showDate = false) =>
     rows.length === 0 ? null : (
       <section className="task-section" aria-label={title}>
@@ -72,6 +81,20 @@ export function TasksTab() {
   return (
     <div className="tasks-tab">
       <h2>Görevler</h2>
+      {missedItems.length > 0 && (
+        <section className="task-section" aria-label="KAÇIRILANLAR">
+          <h3>KAÇIRILANLAR</h3>
+          <ul className="missed-list">
+            {missedItems.map((m) => (
+              <li key={m.key}>
+                <span>{m.task.title} — {formatTR(m.occDate)} {m.task.start ?? 'tüm gün'}</span>{' '}
+                <button type="button" className="btn" onClick={() => void markSeen([m.key])}>Görüldü</button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="btn" onClick={() => void markSeen(missedItems.map((m) => m.key))}>Tümünü görüldü say</button>
+        </section>
+      )}
       <div className="tag-filter" role="group" aria-label="Etiket süzgeci">
         <button type="button" className="chip" aria-pressed={!tagFilter} onClick={() => setTagFilter(undefined)}>Tümü</button>{' '}
         {tags.map((t) => (
