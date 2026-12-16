@@ -140,7 +140,7 @@ function TaskForm({ task, occDate }: { task: Task; occDate?: LocalDate }) {
         {priority === 1 && <Stamp>YÜKSEK</Stamp>}
         <label>
           Başlık
-          <input className="dashed-input" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input className="dashed-input" data-task-title value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
       </div>
       <div className="task-detail-grid">

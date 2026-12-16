@@ -11,6 +11,9 @@ import { NotesTab } from './components/notes/NotesTab'
 import { NoteEditor } from './components/notes/NoteEditor'
 import { ReminderService } from './components/reminders/ReminderService'
 import { useUI, type Tab } from './state/ui'
+import { useShortcuts } from './shortcuts/useShortcuts'
+import { CommandPalette } from './components/palette/CommandPalette'
+import { ShortcutCard } from './components/shortcuts/ShortcutCard'
 
 const PLACEHOLDERS: Record<Tab, { title: string; left: string; right: string }> = {
   calendar: { title: 'Takvim', left: 'Ay, hafta ve gün görünümü burada olacak.', right: 'Seçili günün görevleri burada olacak.' },
@@ -27,6 +30,8 @@ export default function App() {
   const selectedNoteId = useUI((s) => s.selectedNoteId)
   const selectedDate = useUI((s) => s.selectedDate)
   const selectTask = useUI((s) => s.selectTask)
+  const overlay = useUI((s) => s.overlay)
+  useShortcuts()
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -50,6 +55,8 @@ export default function App() {
       <ReminderService />
       <HelpButton />
       <MobileNav />
+      {overlay === 'palette' && <CommandPalette />}
+      {overlay === 'shortcuts' && <ShortcutCard />}
     </div>
   )
 }

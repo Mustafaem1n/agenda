@@ -231,3 +231,18 @@ h1, h2, h3, h4 {
 .note-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
 .note-tag-input { width: 100px; font: inherit; font-size: 12px; }
 .note-tag-x { font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer; padding: 0 2px; }
+
+/* Kısayol kartı ve komut paleti */
+.overlay-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(31, 42, 68, 0.45); display: flex; align-items: flex-start; justify-content: center; padding: 8vh 12px 12px; overflow: auto; }
+.overlay-dialog { position: relative; width: min(640px, 100%); max-height: 84vh; overflow: auto; padding: 16px 18px; border: 1.5px solid var(--ink); border-radius: 6px; box-shadow: 6px 6px 0 rgba(31, 42, 68, 0.35); color: var(--ink); }
+.overlay-close { position: absolute; right: 10px; top: 10px; }
+.shortcut-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.shortcut-table th { text-align: left; font-weight: 500; padding: 4px 10px 4px 0; white-space: nowrap; vertical-align: top; }
+.shortcut-table td { padding: 4px 0; }
+.shortcut-table tr + tr { border-top: 1px dashed rgba(31, 42, 68, 0.25); }
+kbd { display: inline-block; min-width: 1.6em; text-align: center; margin-right: 4px; padding: 1px 6px; font: inherit; font-weight: 500; color: var(--ink); background: var(--kraft); border: 1px solid var(--ink); border-bottom-width: 2px; border-radius: 4px; }
+.palette-input { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.palette-group { font-family: var(--font-head); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; font-size: 12px; margin: 8px 0 4px; }
+.palette-item { padding: 6px 8px; border-radius: 4px; cursor: pointer; }
+.palette-item.active { background: var(--kraft); outline: 1.5px solid var(--ink); }
+.palette-empty { opacity: 0.8; }
