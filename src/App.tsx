@@ -15,6 +15,8 @@ import { useUI, type Tab } from './state/ui'
 import { useShortcuts } from './shortcuts/useShortcuts'
 import { CommandPalette } from './components/palette/CommandPalette'
 import { SummaryLeft, SummaryRight } from './components/summary/SummaryTab'
+import { UpdatePrompt } from './components/shell/UpdatePrompt'
+import { EmptyState } from './components/shell/EmptyState'
 import { ShortcutCard } from './components/shortcuts/ShortcutCard'
 
 const PLACEHOLDERS: Record<Tab, { title: string; left: string; right: string }> = {
@@ -50,11 +52,12 @@ export default function App() {
                 <button type="button" className="btn" onClick={() => selectTask(undefined)}>← Güne dön</button>
                 <TaskDetailCard taskId={selectedTaskId} occDate={occDate} />
               </>
-            ) : <DayPage date={selectedDate} />
+            ) : <><EmptyState /><DayPage date={selectedDate} /></>
           ) : tab === 'tasks' && selectedTaskId ? <TaskDetailCard taskId={selectedTaskId} occDate={occDate} /> : tab === 'notes' ? (selectedNoteId ? <NoteEditor noteId={selectedNoteId} /> : <p>Bir not seç ya da yeni not oluştur.</p>) : tab === 'summary' ? <SummaryRight /> : <p>{p.right}</p>
         }
       />
       <UndoToast />
+      <UpdatePrompt />
       <ReminderService />
       <HelpButton />
       <MobileNav />

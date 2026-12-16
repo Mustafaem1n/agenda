@@ -274,3 +274,7 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; margin-right:
 .backup-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .backup-error { color: var(--accent); font-weight: 500; }
 .backup-hint { font-size: 11px; margin-top: 4px; }
+.pwa-toast { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 65; display: flex; align-items: center; gap: 6px; background: var(--paper); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 4px; padding: 8px 12px; box-shadow: 4px 4px 0 rgba(31, 42, 68, 0.35); }
+.pwa-toast-close { background: none; border: 0; font-size: 18px; line-height: 1; cursor: pointer; color: var(--ink); margin-left: 4px; }
+.empty-state { margin-bottom: 16px; }
+.empty-state p { margin: 0 0 6px; }
