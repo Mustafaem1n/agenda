@@ -9,7 +9,7 @@ import { deleteNote, ensureTags, getOrCreateDailyNote, updateNote } from '../../
 import type { ID, LocalDate, Note } from '../../db/types'
 import { formatLongTR } from '../../lib/dates'
 import { downloadBlob } from '../../lib/download'
-import { noteDisplayTitle, noteFileName, toMarkdown } from '../../lib/markdown'
+import { linkResolver, noteDisplayTitle, noteFileName, toMarkdown } from '../../lib/markdown'
 import { useUI } from '../../state/ui'
 import { useUndo } from '../tasks/UndoToast'
 import { NoteLink, TaskLink } from './linkNodes'
@@ -200,9 +200,7 @@ function NoteBody({ note, date }: { note?: Note; date?: LocalDate }) {
 
   const exportMd = () => {
     if (!editor || !cur) return
-    const nm = new Map(dataRef.current.notes.map((n) => [n.id, noteDisplayTitle(n)]))
-    const tm = new Map(dataRef.current.tasks.map((t) => [t.id, t.title]))
-    const md = toMarkdown(editor.getJSON(), { note: (id) => nm.get(id), task: (id) => tm.get(id) })
+    const md = toMarkdown(editor.getJSON(), linkResolver(dataRef.current.notes, dataRef.current.tasks))
     downloadBlob(noteFileName(cur), new Blob([`# ${noteDisplayTitle({ ...cur, title })}\n\n${md}\n`], { type: 'text/markdown' }))
   }
 

@@ -39,6 +39,9 @@ describe('parseQuickAdd', () => {
     expect(r).toMatchObject({ start: '14:00', end: '15:30', date: '2026-12-16', title: 'toplantı' })
     expect(p('15:00-14:00 x').title).toBe('15:00-14:00 x')
     expect(p('25:00 x').title).toBe('25:00 x')
+    expect(p('25:99 x').start).toBeUndefined()
+    expect(p('23:60 x').start).toBeUndefined()
+    expect(p('09:00-24:00 x').end).toBeUndefined()
   })
   it('tarihsiz saat: geçtiyse yarın', () => {
     expect(p('09:00 kahvaltı').date).toBe('2026-12-17')

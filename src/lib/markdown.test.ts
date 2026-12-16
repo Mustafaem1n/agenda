@@ -1,4 +1,4 @@
-import { noteFileName, plainText, toMarkdown } from './markdown'
+import { linkResolver, noteFileName, plainText, toMarkdown } from './markdown'
 import type { Note } from '../db/types'
 
 const r = { note: (id: string) => ({ n1: 'Fikirler' } as Record<string, string>)[id], task: (id: string) => ({ t1: 'Rapor taslağı' } as Record<string, string>)[id] }
@@ -39,5 +39,15 @@ describe('noteFileName / plainText', () => {
   })
   it('plainText satırları birleştirir', () => {
     expect(plainText(doc(p(t('bir')), p(t('iki'))))).toBe('bir\niki')
+  })
+})
+
+describe('linkResolver', () => {
+  it('günlük not bağlantısını görünen başlıkla çözer', () => {
+    const daily = { id: 'd', title: '2026-12-16', kind: 'daily', dailyDate: '2026-12-16', pinned: false, tagIds: [], content: null, createdAt: 1, updatedAt: 1 } as Note
+    const res = linkResolver([daily], [{ id: 't', title: 'Rapor' }])
+    expect(toMarkdown(doc(p({ type: 'noteLink', attrs: { id: 'd' } })), res)).toBe('[[Çarşamba 16 Aralık 2026]]')
+    expect(res.task('t')).toBe('Rapor')
+    expect(res.note('yok')).toBeUndefined()
   })
 })

@@ -70,6 +70,16 @@ export function noteDisplayTitle(note: Pick<Note, 'title' | 'kind' | 'dailyDate'
   return note.kind === 'daily' && note.dailyDate ? formatLongTR(note.dailyDate) : note.title
 }
 
+/** Bağlantı başlıklarını uygulamada görünen haliyle çözer (günlük notlar uzun tarih). */
+export function linkResolver(
+  notes: Pick<Note, 'id' | 'title' | 'kind' | 'dailyDate'>[],
+  tasks: { id: string; title: string }[],
+): LinkResolver {
+  const nm = new Map(notes.map((n) => [n.id, noteDisplayTitle(n)]))
+  const tm = new Map(tasks.map((t) => [t.id, t.title]))
+  return { note: (id) => nm.get(id), task: (id) => tm.get(id) }
+}
+
 export function noteFileName(note: Note): string {
   const slug = noteDisplayTitle(note).replace(/[/\\:*?"<>|]/g, '').trim().replace(/\s+/g, '-')
   return `${slug || 'not'}.md`

@@ -140,7 +140,7 @@ describe('NotesTab', () => {
     rerender(<NoteEditor noteId={b.id} />)
     await waitFor(async () => expect(JSON.stringify((await db.notes.get(a.id))?.content)).toContain('sadece-a'), { timeout: 3000 })
     await screen.findByDisplayValue('B')
-    expect((await db.notes.get(b.id))?.content).toBeNull()
+    expect((await db.notes.get(b.id))?.content).toEqual({ type: 'doc', content: [] })
   })
 
   it('unmount bekleyen yazıyı kaydeder', async () => {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, SCHEMA_VERSION } from '../db/db'
-import { getMeta } from '../db/repo'
+import { createNote, getMeta } from '../db/repo'
 import type { Habit, Note, Tag, Task } from '../db/types'
 import { daysSinceBackup, exportAll, importBackup, markBackedUp, mergeRecords, validateBackup, type BackupFile } from './backup'
 
@@ -65,6 +65,8 @@ describe('validateBackup', () => {
     const cases: Record<string, Partial<BackupFile>> = {
       'tarih biçimi': { tasks: [task('a', { date: '16.12.2026' })] },
       'saat biçimi': { tasks: [task('a', { start: '9:00' })] },
+      'saat aralık dışı': { tasks: [task('a', { start: '25:99' })] },
+      'dakika aralık dışı': { tasks: [task('a', { start: '10:00', end: '23:60' })] },
       'tekrar freq': { tasks: [task('a', { recurrence: { ...rec, freq: 'hourly' } as never })] },
       'tekrar end': { tasks: [task('a', { recurrence: { freq: 'daily', end: { type: 'count', count: 0 } } })] },
       'tekrar until': { tasks: [task('a', { recurrence: { freq: 'daily', end: { type: 'until' } as never } })] },
@@ -76,7 +78,7 @@ describe('validateBackup', () => {
       'subtask': { tasks: [task('a', { subtasks: [{ id: 's', title: 't' } as never] })] },
       'öncelik': { tasks: [task('a', { priority: 4 as never })] },
       'not kind': { notes: [note('n', { kind: 'x' as never })] },
-      'not content': { notes: [note('n', { content: null })] },
+      'not content': { notes: [note('n', { content: 'metin' })] },
       'not pinned': { notes: [note('n', { pinned: 'yes' as never })] },
       'daily dailyDate': { notes: [note('n', { kind: 'daily' })] },
       'etiket rengi': { tags: [{ id: 't', name: 'x', updatedAt: 1 } as never] },
@@ -179,6 +181,24 @@ describe('exportAll', () => {
     expect(await getMeta('lastBackupAt')).toBe(now.getTime())
     await importBackup(data, 'overwrite')
     expect(await dump()).toEqual({ tasks: f.tasks, tags: f.tags, notes: f.notes, habits: f.habits })
+  })
+})
+
+describe('boş içerikli not yedeği', () => {
+  it('content null olan eski not geçerli sayılır', () => {
+    const r = validateBackup(JSON.stringify(file({ notes: [note('n', { content: null })] })))
+    expect(r.ok).toBe(true)
+  })
+  it('yazılmadan oluşturulan not dışa aktarılıp geri yüklenebilir', async () => {
+    await createNote({ title: 'Boş not' })
+    await createNote({ title: '2026-12-16', kind: 'daily', dailyDate: '2026-12-16' })
+    const before = await dump()
+    const { data } = await exportAll(new Date(2026, 11, 16, 10, 0))
+    const r = validateBackup(JSON.stringify(data))
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    await importBackup(r.file, 'overwrite')
+    expect(await dump()).toEqual(before)
   })
 })
 

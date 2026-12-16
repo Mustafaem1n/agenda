@@ -85,7 +85,7 @@ export async function createNote(input: Partial<Note> & { title: string }): Prom
     kind: 'free',
     pinned: false,
     tagIds: [],
-    content: null,
+    content: { type: 'doc', content: [] },
     ...input,
     id: newId(),
     createdAt: ts,

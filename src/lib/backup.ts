@@ -52,7 +52,7 @@ function validRecord(r: unknown, withCreated: boolean, extra: (o: Obj) => boolea
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
-const TIME_RE = /^\d{2}:\d{2}$/
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
 const isDate = (v: unknown) => typeof v === 'string' && DATE_RE.test(v)
 const isTime = (v: unknown) => typeof v === 'string' && TIME_RE.test(v)
 const optional = (v: unknown, ok: (x: unknown) => boolean) => v === undefined || ok(v)
@@ -87,7 +87,7 @@ const validNote = (o: Obj) =>
   isStr(o.title) && allOf(o.tagIds, isStr) &&
   ['free', 'list', 'daily'].includes(o.kind as string) &&
   typeof o.pinned === 'boolean' &&
-  isObj(o.content) &&
+  (o.content === null || isObj(o.content)) &&
   (o.kind !== 'daily' || isDate(o.dailyDate)) && optional(o.dailyDate, isDate)
 const validHabit = (o: Obj) => {
   if (!isStr(o.name) || !allOf(o.doneDates, isDate) || !isObj(o.target)) return false

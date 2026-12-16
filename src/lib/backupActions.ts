@@ -3,6 +3,7 @@ import { useUI } from '../state/ui'
 import { exportAll, markBackedUp } from './backup'
 import { downloadBlob } from './download'
 import { calendarToIcs, notesZip } from './ics'
+import { linkResolver } from './markdown'
 
 export const IMPORT_INPUT_ATTR = 'data-backup-input'
 
@@ -21,9 +22,7 @@ export async function downloadCalendar(): Promise<void> {
 
 export async function downloadNotes(): Promise<void> {
   const [notes, tasks] = await Promise.all([db.notes.toArray(), db.tasks.toArray()])
-  const noteTitle = new Map(notes.map((n) => [n.id, n.title]))
-  const taskTitle = new Map(tasks.map((t) => [t.id, t.title]))
-  const blob = await notesZip(notes, { note: (id) => noteTitle.get(id), task: (id) => taskTitle.get(id) })
+  const blob = await notesZip(notes, linkResolver(notes, tasks))
   downloadBlob('ajanda-notlar.zip', blob)
 }
 
