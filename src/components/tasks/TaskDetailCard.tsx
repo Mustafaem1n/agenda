@@ -4,6 +4,8 @@ import { db } from '../../db/db'
 import { TAG_COLORS, createTask, deleteTask, ensureTags, restoreTask, updateTask } from '../../db/repo'
 import type { ID, LocalDate, Priority, Recurrence, Subtask, Task } from '../../db/types'
 import { fromLocal } from '../../lib/dates'
+import { downloadBlob } from '../../lib/download'
+import { icsFileName, taskToIcs } from '../../lib/ics'
 import { detachOccurrence, splitSeries } from '../../lib/recurrence'
 import { maybeAskNotificationPermission } from '../../lib/notify'
 import { useUI } from '../../state/ui'
@@ -119,6 +121,11 @@ function TaskForm({ task, occDate }: { task: Task; occDate?: LocalDate }) {
     const removed = await deleteTask(task.id)
     selectTask(undefined)
     pushUndo('Görev silindi', () => restoreTask(removed))
+  }
+
+  const exportIcs = () => {
+    const ics = taskToIcs(task, tags, new Date())
+    downloadBlob(icsFileName(task.title), new Blob([ics], { type: 'text/calendar' }))
   }
 
   const addReminder = (m: number) => {
@@ -260,7 +267,7 @@ function TaskForm({ task, occDate }: { task: Task; occDate?: LocalDate }) {
       <div className="task-detail-actions">
         <button type="submit" className="btn btn-primary">Kaydet</button>
         <button type="button" className="btn" onClick={() => void remove()}>Sil</button>
-        <button type="button" className="btn" disabled title="Yakında">📆 Telefon takvimine ekle (.ics)</button>
+        <button type="button" className="btn" disabled={!task.date} onClick={exportIcs}>📆 Telefon takvimine ekle (.ics)</button>
       </div>
       {pending && <ScopeDialog onChoose={(s) => void applyScope(s)} onCancel={() => setPending(undefined)} />}
     </form>

@@ -4,6 +4,7 @@ import { db } from '../../db/db'
 import { addDays, toLocalDate, weekStart } from '../../lib/dates'
 import { weeklyStats } from '../../lib/stats'
 import { ShortcutCard } from '../shortcuts/ShortcutCard'
+import { BackupPanel } from './BackupPanel'
 import { Habits } from './Habits'
 import { WeeklyStats, weekLabel } from './WeeklyStats'
 
@@ -34,7 +35,7 @@ export function SummaryRight() {
   return (
     <div className="summary-right">
       <Habits today={today} />
-      <section aria-label="Yedek" className="backup-slot"><p>Yedekleme yakında</p></section>
+      <BackupPanel />
       <ShortcutCard inline />
     </div>
   )

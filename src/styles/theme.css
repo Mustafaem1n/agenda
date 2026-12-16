@@ -270,3 +270,7 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; margin-right:
 .habit-form { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 .habit-emoji-input, .habit-days-input { width: 70px; }
 .backup-slot, .shortcut-card { margin-top: 16px; }
+.backup-banner { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: var(--paper); border-bottom: 1px dashed var(--ink); }
+.backup-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.backup-error { color: var(--accent); font-weight: 500; }
+.backup-hint { font-size: 11px; margin-top: 4px; }

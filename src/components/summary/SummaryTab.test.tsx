@@ -22,7 +22,7 @@ describe('Özet', () => {
     expect(sq).toHaveLength(14)
     await userEvent.click(sq[13])
     expect(await screen.findByRole('button', { name: /^Su \d\d\.\d\d: yapıldı$/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('region', { name: 'Yedek' })).toHaveTextContent('Yedekleme yakında')
+    expect(screen.getByRole('region', { name: 'Yedek' })).toHaveTextContent('Tümünü indir')
     expect(screen.getByRole('heading', { name: 'Kısayollar' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '+ Yeni alışkanlık' }))
     await userEvent.type(screen.getByLabelText('Ad'), 'Oku')

@@ -14,9 +14,10 @@ export function streak(habit: Habit, today: LocalDate): number {
     return n
   }
   const count = (ws: LocalDate) => Array.from({ length: 7 }, (_, i) => addDays(ws, i)).filter((d) => done.has(d)).length
+  const need = Math.max(1, t.days)
   const cur = weekStart(today)
-  let n = count(cur) >= t.days ? 1 : 0
-  for (let ws = addDays(cur, -7); count(ws) >= t.days; ws = addDays(ws, -7)) n++
+  let n = count(cur) >= need ? 1 : 0
+  for (let ws = addDays(cur, -7); count(ws) >= need; ws = addDays(ws, -7)) n++
   return n
 }
 

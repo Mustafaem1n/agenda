@@ -1,4 +1,5 @@
 import { AgendaBook } from './components/shell/AgendaBook'
+import { BackupBanner } from './components/shell/BackupBanner'
 import { HelpButton } from './components/shell/HelpButton'
 import { MobileNav } from './components/shell/MobileNav'
 import { QuickAddBar } from './components/shell/QuickAddBar'
@@ -35,6 +36,7 @@ export default function App() {
   useShortcuts()
   return (
     <div className="app-shell">
+      <BackupBanner />
       <header className="app-header">
         <h1 className="app-title">Ajanda</h1>
         <QuickAddBar />

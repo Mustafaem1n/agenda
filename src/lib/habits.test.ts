@@ -40,3 +40,9 @@ describe('last14', () => {
     expect(r[0]).toEqual({ date: addDays(today, -13), done: false })
   })
 })
+
+describe('streak koruması', () => {
+  it('haftalık days=0 sonsuz döngüye girmez', () => {
+    expect(streak(habit([], { type: 'weekly', days: 0 }), today)).toBe(0)
+  })
+})

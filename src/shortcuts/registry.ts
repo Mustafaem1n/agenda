@@ -1,6 +1,7 @@
 import { createNote, deleteTask, restoreTask } from '../db/repo'
 import { db } from '../db/db'
 import { toLocalDate } from '../lib/dates'
+import { downloadBackup, downloadCalendar, downloadNotes, openImportPicker } from '../components/summary/BackupPanel'
 import { toggleTask } from '../components/tasks/toggleTask'
 import { useUndo } from '../components/tasks/UndoToast'
 import { useUI, type CalView, type Tab } from '../state/ui'
@@ -132,5 +133,9 @@ registerCommands([
   goTab('go-notes', 'Notlara git', 'notes'),
   goTab('go-summary', 'Özete git', 'summary'),
   { id: 'go-today', label: 'Bugüne git', run: () => useUI.getState().goToday() },
+  { id: 'backup-download', label: 'Yedeği indir', run: () => downloadBackup() },
+  { id: 'backup-import', label: 'Yedeği içe aktar', run: () => openImportPicker() },
+  { id: 'calendar-ics', label: 'Takvimi indir (.ics)', run: () => downloadCalendar() },
+  { id: 'notes-zip', label: 'Notları indir (.zip)', run: () => downloadNotes() },
   { id: 'show-shortcuts', label: 'Kısayolları göster', run: () => useUI.getState().setOverlay('shortcuts') },
 ])
