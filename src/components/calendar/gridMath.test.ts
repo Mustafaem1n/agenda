@@ -1,11 +1,17 @@
-import { DEFAULT_DURATION_MIN, layoutDay, resize, timeToY, yToTime } from './gridMath'
+import { DEFAULT_DURATION_MIN, fitRange, layoutDay, resize, timeToY, yToTime } from './gridMath'
 
 describe('gridMath', () => {
   it('yToTime 15 dk\'ya yuvarlar', () => {
     expect(yToTime(48 * 9 + 20)).toBe('09:30')
     expect(yToTime(48 * 9)).toBe('09:00')
-    expect(yToTime(99999)).toBe('23:59')
+    expect(yToTime(99999)).toBe('23:45')
     expect(yToTime(-10)).toBe('00:00')
+  })
+  it('fitRange süreyi korur, en az 15 dk', () => {
+    expect(fitRange(23 * 60 + 55, 60)).toEqual({ start: '22:59', end: '23:59' })
+    expect(fitRange(23 * 60, 120)).toEqual({ start: '21:59', end: '23:59' })
+    expect(fitRange(9 * 60, 60)).toEqual({ start: '09:00', end: '10:00' })
+    expect(fitRange(23 * 60 + 59, 0)).toEqual({ start: '23:44', end: '23:59' })
   })
   it('timeToY', () => { expect(timeToY('07:00')).toBe(336); expect(DEFAULT_DURATION_MIN).toBe(60) })
   it('resize en az 15 dk ve 23:59 sınırı', () => {

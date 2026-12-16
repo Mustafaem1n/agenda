@@ -1,3 +1,4 @@
+import { afterEach } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { db } from '../../db/db'
 import { createTask } from '../../db/repo'
@@ -14,7 +15,45 @@ beforeEach(async () => {
   useUI.setState({ selectedDate: '2026-12-16', calView: 'week', selectedTaskId: undefined })
 })
 
+afterEach(() => { vi.useRealTimers() })
+
 describe('TimeGrid', () => {
+  it('gün sonuna yakın tıklama en az 15 dk görev üretir', async () => {
+    render(<TimeGrid days={week} />)
+    fireEvent.mouseDown(col('2026-12-16'), { button: 0, clientY: 48 * 24 - 1 })
+    fireEvent.mouseUp(window, { clientY: 48 * 24 - 1 })
+    await waitFor(async () => expect(await db.tasks.count()).toBe(1))
+    const t = (await db.tasks.toArray())[0]
+    expect(t.start! < t.end!).toBe(true)
+    expect(t.end).toBe('23:59')
+    expect(t.start! <= '23:44').toBe(true)
+  })
+
+  it('bırakma: gün sonunda süre korunur', async () => {
+    const a = await createTask({ title: 'A', date: '2026-12-14', start: '09:00', end: '10:00' })
+    await handleSlotDrop({ taskId: a.id, occDate: '2026-12-14' }, '2026-12-14', '23:45', never)
+    expect(await db.tasks.get(a.id)).toMatchObject({ start: '22:59', end: '23:59' })
+    const b = await createTask({ title: 'B', date: '2026-12-14', start: '09:00', end: '11:00' })
+    await handleSlotDrop({ taskId: b.id, occDate: '2026-12-14' }, '2026-12-14', '23:00', never)
+    expect(await db.tasks.get(b.id)).toMatchObject({ start: '21:59', end: '23:59' })
+  })
+
+  it('bırakma: başka güne taşırken süre korunur', async () => {
+    const a = await createTask({ title: 'A', date: '2026-12-14', start: '09:00', end: '10:30' })
+    await handleSlotDrop({ taskId: a.id, occDate: '2026-12-14' }, '2026-12-17', '13:00', never)
+    expect(await db.tasks.get(a.id)).toMatchObject({ date: '2026-12-17', start: '13:00', end: '14:30' })
+  })
+
+  it('alt tutamaç sürüklenince bitiş değişir', async () => {
+    const a = await createTask({ title: 'A', date: '2026-12-16', start: '09:00', end: '10:00' })
+    render(<TimeGrid days={week} />)
+    const handle = await screen.findByTestId('resize-handle')
+    fireEvent.pointerDown(handle, { clientY: 100, button: 0 })
+    fireEvent.pointerMove(window, { clientY: 100 + 48 })
+    fireEvent.pointerUp(window, { clientY: 100 + 48 })
+    await waitFor(async () => expect((await db.tasks.get(a.id))?.end).toBe('11:00'))
+  })
+
   it('07:00 satırına kaydırılmış açılır', () => {
     render(<TimeGrid days={week} showTray />)
     expect(screen.getByTestId('tg-scroll').scrollTop).toBe(336)

@@ -1,8 +1,8 @@
 import { db } from '../../db/db'
 import { createTask, updateTask } from '../../db/repo'
 import type { LocalDate, LocalTime, Task } from '../../db/types'
-import { addDays, fromLocal, minutesOf, timeOf } from '../../lib/dates'
-import { DAY_END_MIN, DEFAULT_DURATION_MIN } from './gridMath'
+import { addDays, fromLocal, minutesOf } from '../../lib/dates'
+import { DEFAULT_DURATION_MIN, fitRange } from './gridMath'
 import { detachOccurrence, splitSeries } from '../../lib/recurrence'
 import type { Scope } from '../tasks/ScopeDialog'
 
@@ -99,10 +99,10 @@ export async function handleSlotDrop(
   if (!task) return
   const s = minutesOf(start)
   if (!data.occDate) {
-    await updateTask(task.id, { date, start, end: timeOf(Math.min(DAY_END_MIN, s + DEFAULT_DURATION_MIN)) })
+    await updateTask(task.id, { date, ...fitRange(s, DEFAULT_DURATION_MIN) })
     return
   }
   const dur = task.start && task.end ? minutesOf(task.end) - minutesOf(task.start) : DEFAULT_DURATION_MIN
-  const end = timeOf(Math.min(DAY_END_MIN, s + Math.max(15, dur)))
-  await moveTaskToSlot(task, data.occDate, date, start, end, chooseScope)
+  const r = fitRange(s, dur)
+  await moveTaskToSlot(task, data.occDate, date, r.start, r.end, chooseScope)
 }

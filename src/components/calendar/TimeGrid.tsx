@@ -7,7 +7,7 @@ import type { LocalDate, Tag, Task } from '../../db/types'
 import { fromLocal, minutesOf, timeOf, toLocalDate } from '../../lib/dates'
 import { useUI } from '../../state/ui'
 import { ScopeDialog, type Scope } from '../tasks/ScopeDialog'
-import { DAY_END_MIN, DEFAULT_DURATION_MIN, PX_PER_HOUR, SLOT_MIN, clampMin, layoutDay, resize, timeToY, yToTime } from './gridMath'
+import { DAY_END_MIN, DEFAULT_DURATION_MIN, PX_PER_HOUR, SLOT_MIN, fitRange, layoutDay, resize, timeToY, yToTime } from './gridMath'
 import { occurrencesOn } from './MonthView'
 import { handleSlotDrop, moveTaskToSlot } from './moveTask'
 import { UndatedTray } from './UndatedTray'
@@ -29,6 +29,8 @@ function Block({ task, date, color, col, cols, chooseScope }: {
   const setSelectedDate = useUI((s) => s.setSelectedDate)
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: `${task.id}:${date}`, data: { taskId: task.id, occDate: date } })
   const [previewEnd, setPreviewEnd] = useState<number>()
+  const cleanup = useRef<(() => void) | undefined>(undefined)
+  useEffect(() => () => cleanup.current?.(), [])
   const startMin = minutesOf(task.start!)
   const endMin = previewEnd ?? endOf(task)
   const done = task.recurrence ? task.completions.includes(date) : task.completedAt !== undefined
@@ -40,15 +42,23 @@ function Block({ task, date, color, col, cols, chooseScope }: {
     const origEnd = timeOf(endOf(task))
     const delta = (ev: PointerEvent) => Math.round((((ev.clientY - y0) / PX_PER_HOUR) * 60) / SLOT_MIN) * SLOT_MIN
     const move = (ev: PointerEvent) => setPreviewEnd(minutesOf(resize(task.start!, origEnd, delta(ev)).end))
-    const up = (ev: PointerEvent) => {
+    const stop = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
+      cleanup.current = undefined
+    }
+    const cancel = () => { stop(); setPreviewEnd(undefined) }
+    const up = (ev: PointerEvent) => {
+      stop()
       setPreviewEnd(undefined)
       const next = resize(task.start!, origEnd, delta(ev))
       if (next.end !== origEnd) void moveTaskToSlot(task, date, date, task.start!, next.end, chooseScope)
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
+    cleanup.current = stop
   }
 
   return (
@@ -91,7 +101,8 @@ function Column({ date, today, now, tasks, tags, chooseScope }: {
   const layout = new Map(layoutDay(timed.map((t) => ({ id: t.id, start: t.start!, end: timeOf(endOf(t)) }))).map((l) => [l.id, l]))
 
   const create = async (start: number, end: number) => {
-    const t = await createTask({ title: 'Yeni görev', date, start: timeOf(clampMin(start)), end: timeOf(clampMin(end)) })
+    const r = fitRange(start, end - start)
+    const t = await createTask({ title: 'Yeni görev', date, start: r.start, end: r.end })
     setSelectedDate(date)
     selectTask(t.id)
   }

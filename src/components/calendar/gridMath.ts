@@ -11,7 +11,14 @@ export const clampMin = (min: number) => Math.max(0, Math.min(DAY_END_MIN, min))
 
 export function yToTime(y: number): LocalTime {
   const min = Math.round(((y / PX_PER_HOUR) * 60) / SLOT_MIN) * SLOT_MIN
-  return timeOf(clampMin(min))
+  return timeOf(Math.max(0, Math.min(24 * 60 - SLOT_MIN, min)))
+}
+
+/** Süreyi koruyarak aralığı güne sığdırır: başlangıç gerekirse öne çekilir, süre en az 15 dk. */
+export function fitRange(startMin: number, durMin: number): { start: LocalTime; end: LocalTime } {
+  const dur = Math.max(SLOT_MIN, Math.min(durMin, DAY_END_MIN))
+  const s = Math.max(0, Math.min(startMin, DAY_END_MIN - dur))
+  return { start: timeOf(s), end: timeOf(s + dur) }
 }
 
 export function timeToY(t: LocalTime): number {
