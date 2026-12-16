@@ -65,7 +65,7 @@ describe('MonthView', () => {
     await user.click(screen.getByRole('button', { name: 'Sonraki' }))
     expect(screen.getByRole('heading', { name: 'Ocak 2027' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Hafta' }))
-    expect(screen.getByText('Hafta görünümü yakında')).toBeInTheDocument()
+    expect(await screen.findByRole('grid', { name: 'Saat çizelgesi' })).toBeInTheDocument()
   })
 })
 

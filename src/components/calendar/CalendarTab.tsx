@@ -1,6 +1,8 @@
 import { addMonthsLabel } from './label'
 import { useUI, type CalView } from '../../state/ui'
+import { weekStart, addDays } from '../../lib/dates'
 import { MonthView } from './MonthView'
+import { TimeGrid } from './TimeGrid'
 
 const VIEWS: [CalView, string][] = [['month', 'Ay'], ['week', 'Hafta'], ['day', 'Gün']]
 
@@ -25,7 +27,9 @@ export function CalendarTab() {
           <button type="button" className="btn" aria-label="Sonraki" onClick={() => navigate(1)}>→</button>
         </div>
       </div>
-      {calView === 'month' ? <MonthView /> : <p>{calView === 'week' ? 'Hafta' : 'Gün'} görünümü yakında</p>}
+      {calView === 'month' ? <MonthView />
+        : calView === 'week' ? <TimeGrid days={Array.from({ length: 7 }, (_, i) => addDays(weekStart(selectedDate), i))} showTray />
+        : <TimeGrid days={[selectedDate]} showTray />}
     </div>
   )
 }

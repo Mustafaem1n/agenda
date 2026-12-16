@@ -172,3 +172,25 @@ h1, h2, h3, h4 {
 .month-strip { display: block; width: 100%; margin-top: 2px; padding: 1px 3px; font: inherit; font-size: 11px; text-align: left; color: var(--paper); border: 0; border-radius: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: grab; touch-action: none; }
 .month-more { font: inherit; font-size: 11px; color: var(--ink); background: transparent; border: 0; cursor: pointer; padding: 0; text-decoration: underline; }
 .day-note { width: 100%; box-sizing: border-box; font: inherit; background: transparent; }
+
+/* Saat çizelgesi (hafta/gün) */
+.tg-scroll { overflow: auto; max-height: 70vh; position: relative; }
+.tg { min-width: 720px; }
+.tg-row { display: grid; grid-template-columns: 48px repeat(var(--tg-cols, 7), minmax(0, 1fr)); }
+.tg-head, .tg-allday { position: sticky; background: var(--paper); z-index: 5; }
+.tg-head { top: 0; font-size: 12px; text-align: center; }
+.tg-allday { top: 22px; border-bottom: 1px solid rgba(31, 42, 68, 0.4); min-height: 22px; }
+.tg-gutter { font-size: 10px; opacity: 0.8; }
+.tg-allday-cell { border-left: 1px dashed rgba(31, 42, 68, 0.3); min-width: 0; }
+.tg-hours { display: flex; flex-direction: column; }
+.tg-hour { font-size: 10px; opacity: 0.8; box-sizing: border-box; border-top: 1px dashed rgba(31, 42, 68, 0.25); }
+.tg-col { position: relative; height: 1152px; border-left: 1px dashed rgba(31, 42, 68, 0.3); cursor: cell;
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 47px, rgba(31, 42, 68, 0.25) 47px, rgba(31, 42, 68, 0.25) 48px); }
+.tg-col-over { outline: 2px solid var(--accent); }
+.tg-block { position: absolute; box-sizing: border-box; overflow: hidden; color: var(--paper); font-size: 11px; padding: 1px 3px; border-radius: 3px; cursor: grab; border: 1px solid var(--paper); }
+.tg-resize { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; background: rgba(239, 227, 203, 0.5); }
+.tg-sel { position: absolute; left: 0; right: 0; background: rgba(181, 51, 42, 0.25); border: 1px dashed var(--accent); pointer-events: none; }
+.tg-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); pointer-events: none; z-index: 6; }
+.tray { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tray h3 { font-size: 13px; margin: 0; }
+.tray-empty { font-size: 12px; opacity: 0.8; margin: 0; }
