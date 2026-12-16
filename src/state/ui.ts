@@ -14,7 +14,8 @@ interface UIState {
   calView: CalView
   setCalView: (v: CalView) => void
   selectedTaskId?: ID
-  selectTask: (id?: ID) => void
+  selectedOccDate?: LocalDate
+  selectTask: (id?: ID, occDate?: LocalDate) => void
   selectedNoteId?: ID
   selectNote: (id?: ID) => void
   overlay?: Overlay
@@ -41,7 +42,8 @@ export const useUI = create<UIState>((set, get) => ({
   calView: 'month',
   setCalView: (calView) => set({ calView }),
   selectedTaskId: undefined,
-  selectTask: (selectedTaskId) => set({ selectedTaskId }),
+  selectedOccDate: undefined,
+  selectTask: (selectedTaskId, selectedOccDate) => set({ selectedTaskId, selectedOccDate }),
   selectedNoteId: undefined,
   selectNote: (selectedNoteId) => set({ selectedNoteId }),
   overlay: undefined,

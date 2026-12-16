@@ -130,3 +130,25 @@ h1, h2, h3, h4 {
   .mobile-nav .mobile-add { flex: 0 0 52px; font-size: 24px; color: var(--paper); background: var(--accent); }
 }
 .quick-add-error { margin-top: 6px; font-size: 12px; color: var(--accent); }
+
+/* Görevler */
+.task-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.task-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px dashed rgba(31, 42, 68, 0.35); }
+.task-row-selected { background: rgba(31, 42, 68, 0.08); }
+.task-row-title { flex: 1; text-align: left; font: inherit; color: var(--ink); background: transparent; border: 0; padding: 4px; cursor: pointer; }
+.task-row-title:focus-visible { outline: 2px solid var(--accent); }
+.task-row-meta { font-size: 12px; }
+.task-check { width: 18px; height: 18px; accent-color: var(--ink); }
+.task-section h3 { margin: 12px 0 4px; }
+.tag-filter .chip { font: inherit; font-size: 12px; color: var(--ink); background: transparent; cursor: pointer; }
+.task-detail { display: flex; flex-direction: column; gap: 10px; }
+.task-detail label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.task-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.task-detail fieldset { border: 1px dashed var(--ink); border-radius: 3px; }
+.task-detail-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.task-detail button:disabled { opacity: 0.6; cursor: not-allowed; }
+.color-swatch { width: 18px; height: 18px; border: 1px solid var(--ink); border-radius: 50%; padding: 0; cursor: pointer; }
+.reminder-menu { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.scope-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(31, 42, 68, 0.45); }
+.scope-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.undo-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; background: var(--paper); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 4px; padding: 8px 12px; box-shadow: 4px 4px 0 rgba(31, 42, 68, 0.35); }

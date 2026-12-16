@@ -2,6 +2,9 @@ import { AgendaBook } from './components/shell/AgendaBook'
 import { HelpButton } from './components/shell/HelpButton'
 import { MobileNav } from './components/shell/MobileNav'
 import { QuickAddBar } from './components/shell/QuickAddBar'
+import { TaskDetailCard } from './components/tasks/TaskDetailCard'
+import { TasksTab } from './components/tasks/TasksTab'
+import { UndoToast } from './components/tasks/UndoToast'
 import { useUI, type Tab } from './state/ui'
 
 const PLACEHOLDERS: Record<Tab, { title: string; left: string; right: string }> = {
@@ -14,6 +17,8 @@ const PLACEHOLDERS: Record<Tab, { title: string; left: string; right: string }> 
 export default function App() {
   const tab = useUI((s) => s.tab)
   const p = PLACEHOLDERS[tab]
+  const selectedTaskId = useUI((s) => s.selectedTaskId)
+  const occDate = useUI((s) => s.selectedOccDate)
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -21,9 +26,10 @@ export default function App() {
         <QuickAddBar />
       </header>
       <AgendaBook
-        left={<><h2>{p.title}</h2><p>{p.left}</p></>}
-        right={<p>{p.right}</p>}
+        left={tab === 'tasks' ? <TasksTab /> : <><h2>{p.title}</h2><p>{p.left}</p></>}
+        right={tab === 'tasks' && selectedTaskId ? <TaskDetailCard taskId={selectedTaskId} occDate={occDate} /> : <p>{p.right}</p>}
       />
+      <UndoToast />
       <HelpButton />
       <MobileNav />
     </div>
