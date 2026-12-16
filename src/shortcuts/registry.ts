@@ -1,9 +1,11 @@
-import { createNote, deleteTask, restoreTask } from '../db/repo'
+import { createNote } from '../db/repo'
 import { db } from '../db/db'
 import { toLocalDate } from '../lib/dates'
 import { downloadBackup, downloadCalendar, downloadNotes, openImportPicker } from '../lib/backupActions'
 import { toggleTask } from '../components/tasks/toggleTask'
 import { useUndo } from '../components/tasks/UndoToast'
+import { deleteWithScope, needsDeleteScope } from '../components/tasks/deleteTask'
+import { DELETE_SCOPE_TEXT, useScopeAsk, type Scope } from '../components/tasks/ScopeDialog'
 import { useUI, type CalView, type Tab } from '../state/ui'
 
 export interface Shortcut {
@@ -33,20 +35,26 @@ export async function toggleSelectedTask(): Promise<void> {
     if (!task) return
     await toggleTask(task, selectedOccDate, toLocalDate(new Date()))
   } catch {
-    useUndo.getState().push('İşlem başarısız', async () => {})
+    useUndo.getState().push('İşlem başarısız')
   }
 }
 
 export async function deleteSelectedTask(): Promise<void> {
   if (!taskVisible()) return
-  const { selectedTaskId, selectTask } = useUI.getState()
+  const { selectedTaskId, selectedOccDate, selectTask } = useUI.getState()
   try {
-    if (!(await db.tasks.get(selectedTaskId!))) return
-    const task = await deleteTask(selectedTaskId!)
+    const task = await db.tasks.get(selectedTaskId!)
+    if (!task) return
+    let scope: Scope = 'all'
+    if (needsDeleteScope(task, selectedOccDate)) {
+      const chosen = await useScopeAsk.getState().ask(DELETE_SCOPE_TEXT)
+      if (!chosen) return
+      scope = chosen
+    }
+    await deleteWithScope(task, selectedOccDate, scope)
     selectTask(undefined)
-    useUndo.getState().push('Görev silindi', () => restoreTask(task))
   } catch {
-    useUndo.getState().push('Silinemedi', async () => {})
+    useUndo.getState().push('Silinemedi')
   }
 }
 

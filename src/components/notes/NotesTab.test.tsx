@@ -113,7 +113,7 @@ describe('NotesTab', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Sil' }))
     await waitFor(async () => expect(await db.notes.get(n.id)).toBeUndefined())
     const { useUndo } = await import('../tasks/UndoToast')
-    await useUndo.getState().current?.undo()
+    await useUndo.getState().current?.undo?.()
     expect((await db.notes.get(n.id))?.title).toBe('Silinecek')
   })
 

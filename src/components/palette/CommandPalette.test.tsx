@@ -4,6 +4,8 @@ import { db } from '../../db/db'
 import { createNote, createTask } from '../../db/repo'
 import { useUI } from '../../state/ui'
 import { CommandPalette } from './CommandPalette'
+import { registerCommands } from '../../shortcuts/registry'
+import { UndoToast } from '../tasks/UndoToast'
 
 beforeEach(async () => {
   await Promise.all([db.tasks.clear(), db.notes.clear()])
@@ -44,5 +46,14 @@ describe('CommandPalette', () => {
     render(<CommandPalette />)
     await userEvent.keyboard('{Escape}')
     expect(useUI.getState().overlay).toBeUndefined()
+  })
+
+  it('komut başarısız olursa bildirim gösterir', async () => {
+    registerCommands([{ id: 'test-fail', label: 'Bozuk komut', run: async () => { throw new Error('x') } }])
+    render(<><CommandPalette /><UndoToast /></>)
+    await userEvent.type(screen.getByLabelText('Ara'), 'Bozuk')
+    await userEvent.click(await screen.findByText('Bozuk komut'))
+    expect(await screen.findByText('İşlem başarısız')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Geri al' })).toBeNull()
   })
 })

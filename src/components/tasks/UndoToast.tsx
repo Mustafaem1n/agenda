@@ -2,8 +2,9 @@ import { useEffect } from 'react'
 import { create } from 'zustand'
 
 interface UndoState {
-  current?: { label: string; undo: () => Promise<void>; nonce: number }
-  push: (label: string, undo: () => Promise<void>) => void
+  current?: { label: string; undo?: () => Promise<void>; nonce: number }
+  /** `undo` verilmezse yalnızca bilgi bildirimi gösterilir. */
+  push: (label: string, undo?: () => Promise<void>) => void
   clear: () => void
 }
 
@@ -24,25 +25,29 @@ export function UndoToast() {
     return () => clearTimeout(t)
   }, [current, clear])
   if (!current) return null
+  const undo = current.undo
   return (
     <div className="undo-toast" role="status">
       <span>{current.label}</span>
-      <span aria-hidden="true"> · </span>
-      <button
-        type="button"
-        className="btn"
-        onClick={async () => {
-          const u = current.undo
-          clear()
-          try {
-            await u()
-          } catch {
-            push('Geri alınamadı', async () => {})
-          }
-        }}
-      >
-        Geri al
-      </button>
+      {undo && (
+        <>
+          <span aria-hidden="true"> · </span>
+          <button
+            type="button"
+            className="btn"
+            onClick={async () => {
+              clear()
+              try {
+                await undo()
+              } catch {
+                push('Geri alınamadı')
+              }
+            }}
+          >
+            Geri al
+          </button>
+        </>
+      )}
     </div>
   )
 }

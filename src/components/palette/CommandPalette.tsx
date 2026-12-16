@@ -5,6 +5,7 @@ import type { Note, Task } from '../../db/types'
 import { noteDisplayTitle, plainText } from '../../lib/markdown'
 import { getCommands } from '../../shortcuts/registry'
 import { useUI } from '../../state/ui'
+import { useUndo } from '../tasks/UndoToast'
 
 interface Item { key: string; group: 'Notlar' | 'Görevler' | 'Komutlar'; label: string; run: () => void | Promise<void> }
 
@@ -58,13 +59,19 @@ export function CommandPalette() {
     return [...noteItems, ...taskItems, ...cmdItems.slice(0, MAX)]
   }, [query, notes, tasks, setOverlay, selectNote, selectTask, setTab])
 
+  const runItem = (i: Item) => {
+    Promise.resolve()
+      .then(() => i.run())
+      .catch(() => useUndo.getState().push('İşlem başarısız'))
+  }
+
   const idx = Math.min(active, Math.max(items.length - 1, 0))
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') { e.preventDefault(); setOverlay(undefined) }
     else if (e.key === 'ArrowDown') { e.preventDefault(); setActive(Math.min(idx + 1, items.length - 1)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(Math.max(idx - 1, 0)) }
-    else if (e.key === 'Enter') { e.preventDefault(); void items[idx]?.run() }
+    else if (e.key === 'Enter') { e.preventDefault(); if (items[idx]) runItem(items[idx]) }
   }
 
   const groups = (['Notlar', 'Görevler', 'Komutlar'] as const).map((g) => ({ g, list: items.filter((i) => i.group === g) })).filter((x) => x.list.length)
@@ -96,7 +103,7 @@ export function CommandPalette() {
                   aria-selected={items[idx]?.key === i.key}
                   className={`palette-item${items[idx]?.key === i.key ? ' active' : ''}`}
                   onMouseMove={() => setActive(items.indexOf(i))}
-                  onClick={() => void i.run()}
+                  onClick={() => runItem(i)}
                 >
                   {i.label}
                 </div>

@@ -12,6 +12,8 @@ export function useShortcuts(): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const overlay = useUI.getState().overlay
+      // Uygulama içi onay/kapsam diyaloğu açıkken kısayollar susar (overlay'ler kendi kuralına tabi)
+      if (!overlay && document.querySelector('[role="dialog"][aria-modal="true"]')) return
       const typing = isTyping(e.target)
       for (const s of shortcuts) {
         if (!s.match(e)) continue

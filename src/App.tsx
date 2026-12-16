@@ -8,6 +8,7 @@ import { DayPage } from './components/calendar/DayPage'
 import { TaskDetailCard } from './components/tasks/TaskDetailCard'
 import { TasksTab } from './components/tasks/TasksTab'
 import { UndoToast } from './components/tasks/UndoToast'
+import { ScopeHost } from './components/tasks/ScopeDialog'
 import { NotesTab } from './components/notes/NotesTab'
 import { NoteEditor } from './components/notes/NoteEditor'
 import { ReminderService } from './components/reminders/ReminderService'
@@ -57,6 +58,7 @@ export default function App() {
         }
       />
       <UndoToast />
+      <ScopeHost />
       <UpdatePrompt />
       <ReminderService />
       <HelpButton />

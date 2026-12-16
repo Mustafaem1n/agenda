@@ -1,17 +1,17 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
-import { TAG_COLORS, createTask, deleteTask, ensureTags, restoreTask, updateTask } from '../../db/repo'
+import { TAG_COLORS, createTask, ensureTags, updateTask } from '../../db/repo'
 import type { ID, LocalDate, Priority, Recurrence, Subtask, Task } from '../../db/types'
-import { fromLocal } from '../../lib/dates'
+import { dayDiff } from '../../lib/dates'
 import { downloadBlob } from '../../lib/download'
 import { icsFileName, taskToIcs } from '../../lib/ics'
-import { detachOccurrence, splitSeries } from '../../lib/recurrence'
+import { detachOccurrence, moveFollowing, shiftSeries } from '../../lib/recurrence'
 import { maybeAskNotificationPermission } from '../../lib/notify'
 import { useUI } from '../../state/ui'
 import { Stamp } from '../shell/Stamp'
-import { ScopeDialog, type Scope } from './ScopeDialog'
-import { useUndo } from './UndoToast'
+import { DELETE_SCOPE_TEXT, ScopeDialog, type Scope } from './ScopeDialog'
+import { deleteWithScope, needsDeleteScope } from './deleteTask'
 
 const PRESETS: [number, string][] = [[10, '10 dk önce'], [30, '30 dk önce'], [60, '1 saat önce'], [1440, '1 gün önce']]
 
@@ -20,8 +20,6 @@ export function reminderLabel(m: number): string {
   if (m % 60 === 0) return `${m / 60} saat önce`
   return `${m} dk önce`
 }
-
-const dayDiff = (a: LocalDate, b: LocalDate) => Math.round((fromLocal(b).getTime() - fromLocal(a).getTime()) / 86400000)
 
 export function TaskDetailCard({ taskId, occDate }: { taskId: ID; occDate?: LocalDate }) {
   const task = useLiveQuery(() => db.tasks.get(taskId), [taskId])
@@ -32,7 +30,6 @@ export function TaskDetailCard({ taskId, occDate }: { taskId: ID; occDate?: Loca
 function TaskForm({ task, occDate }: { task: Task; occDate?: LocalDate }) {
   const tags = useLiveQuery(() => db.tags.toArray(), []) ?? []
   const selectTask = useUI((s) => s.selectTask)
-  const pushUndo = useUndo((s) => s.push)
   const initialDate = occDate ?? task.date ?? ''
   const [title, setTitle] = useState(task.title)
   const [date, setDate] = useState(initialDate)
@@ -53,6 +50,7 @@ function TaskForm({ task, occDate }: { task: Task; occDate?: LocalDate }) {
   const [newTag, setNewTag] = useState('')
   const [error, setError] = useState<string | undefined>()
   const [pending, setPending] = useState<Partial<Task> | undefined>()
+  const [askDelete, setAskDelete] = useState(false)
 
   const buildRecurrence = (): Recurrence | undefined => {
     if (!freq) return undefined
@@ -93,34 +91,38 @@ function TaskForm({ task, occDate }: { task: Task; occDate?: LocalDate }) {
     const patch = pending
     setPending(undefined)
     if (!patch || !occDate) return
-    if (scope === 'all') {
-      const all = { ...patch }
-      if (task.date && date !== occDate) {
-        const shifted = fromLocal(task.date)
-        shifted.setDate(shifted.getDate() + dayDiff(occDate, date))
-        all.date = `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, '0')}-${String(shifted.getDate()).padStart(2, '0')}`
-      } else delete all.date
-      await updateTask(task.id, all)
-    } else if (scope === 'one') {
+    const { date: _d, ...rest } = patch
+    void _d
+    const target = date || occDate
+    if (scope === 'one') {
       const { original, single } = detachOccurrence(task, occDate)
       await updateTask(task.id, original)
       const created = await createTask({ ...single, ...patch, recurrence: undefined })
       selectTask(created.id)
       return
-    } else {
-      const { original, next } = splitSeries(task, occDate)
-      await updateTask(task.id, original)
-      const created = await createTask({ ...next, ...patch })
-      selectTask(created.id)
-      return
     }
-    selectTask(task.id, date)
+    if (scope === 'following') {
+      const split = moveFollowing(task, occDate, target)
+      if (split) {
+        await updateTask(task.id, split.original)
+        const created = await createTask({ ...split.next, ...rest })
+        selectTask(created.id)
+        return
+      }
+    }
+    // 'all' ya da ilk örnekten başlayan 'following': seri yerinde güncellenir ve kayar
+    const shifted = shiftSeries({ ...task, ...rest }, dayDiff(occDate, target))
+    // Formda elle girilen bitiş kuralı kaydırılmaz
+    if (rest.recurrence && shifted.recurrence) shifted.recurrence = { ...shifted.recurrence, end: rest.recurrence.end }
+    await updateTask(task.id, { ...rest, ...shifted })
+    selectTask(task.id, target)
   }
 
-  const remove = async () => {
-    const removed = await deleteTask(task.id)
+  const remove = async (scope?: Scope) => {
+    setAskDelete(false)
+    if (!scope && needsDeleteScope(task, occDate)) { setAskDelete(true); return }
+    await deleteWithScope(task, occDate, scope)
     selectTask(undefined)
-    pushUndo('Görev silindi', () => restoreTask(removed))
   }
 
   const exportIcs = () => {
@@ -130,6 +132,7 @@ function TaskForm({ task, occDate }: { task: Task; occDate?: LocalDate }) {
 
   const addReminder = (m: number) => {
     if (!Number.isFinite(m) || m <= 0) return
+    m = Math.max(1, Math.round(m))
     setReminders((r) => (r.includes(m) ? r : [...r, m].sort((a, b) => a - b)))
     setMenuOpen(false)
     setCustom('')
@@ -270,6 +273,7 @@ function TaskForm({ task, occDate }: { task: Task; occDate?: LocalDate }) {
         <button type="button" className="btn" disabled={!task.date} onClick={exportIcs}>📆 Telefon takvimine ekle (.ics)</button>
       </div>
       {pending && <ScopeDialog onChoose={(s) => void applyScope(s)} onCancel={() => setPending(undefined)} />}
+      {askDelete && <ScopeDialog {...DELETE_SCOPE_TEXT} onChoose={(s) => void remove(s)} onCancel={() => setAskDelete(false)} />}
     </form>
   )
 }
