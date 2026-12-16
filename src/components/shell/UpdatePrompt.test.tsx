@@ -37,6 +37,7 @@ describe('UpdatePrompt', () => {
     render(<UpdatePrompt />)
     await userEvent.click(screen.getByRole('button', { name: 'Kapat' }))
     expect(screen.queryByText('Yeni sürüm var')).not.toBeInTheDocument()
+    expect(sw.setNeed).toHaveBeenCalledWith(false)
   })
 
   it('offlineReady iken bildirim gösterir ve 4 sn sonra gizler', () => {

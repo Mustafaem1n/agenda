@@ -26,6 +26,16 @@ describe('EmptyState', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Örnek görevler ekle' })).not.toBeInTheDocument())
   })
 
+  it('çift tıklama: yalnızca 3 görev ve 1 not', async () => {
+    render(<EmptyState />)
+    const btn = await screen.findByRole('button', { name: 'Örnek görevler ekle' })
+    await userEvent.dblClick(btn)
+    await waitFor(async () => expect(await db.tasks.count()).toBe(3))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(await db.tasks.count()).toBe(3)
+    expect(await db.notes.count()).toBe(1)
+  })
+
   it('veri varsa görünmez', async () => {
     await createTask({ title: 'x' })
     const { container } = render(<EmptyState />)

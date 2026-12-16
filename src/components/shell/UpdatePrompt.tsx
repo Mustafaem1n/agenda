@@ -10,6 +10,10 @@ export function UpdatePrompt() {
   const [dismissedUpdate, setDismissedUpdate] = useState(false)
 
   useEffect(() => {
+    if (needRefresh) setDismissedUpdate(false)
+  }, [needRefresh])
+
+  useEffect(() => {
     if (!offlineReady) return
     const t = setTimeout(() => setOfflineReady(false), 4000)
     return () => clearTimeout(t)
