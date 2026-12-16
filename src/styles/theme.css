@@ -129,3 +129,4 @@ h1, h2, h3, h4 {
   .mobile-nav button[aria-current='page'] { color: var(--accent); font-weight: 500; text-decoration: underline; }
   .mobile-nav .mobile-add { flex: 0 0 52px; font-size: 24px; color: var(--paper); background: var(--accent); }
 }
+.quick-add-error { margin-top: 6px; font-size: 12px; color: var(--accent); }

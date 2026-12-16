@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { parseQuickAdd } from '../../lib/quickAdd'
-import { createNote, createTask, ensureTags } from '../../db/repo'
+import * as repo from '../../db/repo'
 import { useUI } from '../../state/ui'
 
 export function QuickAddBar() {
   const [text, setText] = useState('')
+  const [error, setError] = useState('')
+  const busy = useRef(false)
   const ref = useRef<HTMLInputElement>(null)
   const nonce = useUI((s) => s.quickAddFocusNonce)
   const parsed = useMemo(() => parseQuickAdd(text, new Date()), [text])
@@ -14,27 +16,37 @@ export function QuickAddBar() {
   }, [nonce])
 
   async function submit() {
+    if (busy.current) return
     const p = parseQuickAdd(text, new Date())
     if (!p.title) return
-    if (p.kind === 'note') {
-      await createNote({ title: p.title, kind: 'free' })
-    } else {
-      const tagIds = await ensureTags(p.tags)
-      await createTask({
-        title: p.title,
-        date: p.date,
-        start: p.start,
-        end: p.end,
-        tagIds,
-        priority: p.priority,
-        recurrence: p.recurrence,
-        reminders: p.reminders,
-      })
+    busy.current = true
+    setError('')
+    try {
+      if (p.kind === 'note') {
+        await repo.createNote({ title: p.title, kind: 'free' })
+      } else {
+        const tagIds = await repo.ensureTags(p.tags)
+        await repo.createTask({
+          title: p.title,
+          date: p.date,
+          start: p.start,
+          end: p.end,
+          tagIds,
+          priority: p.priority,
+          recurrence: p.recurrence,
+          reminders: p.reminders,
+        })
+      }
+      setText('')
+    } catch {
+      setError('Kaydedilemedi, tekrar dene.')
+    } finally {
+      busy.current = false
     }
-    setText('')
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (e.key === 'Enter') {
       e.preventDefault()
       void submit()
@@ -56,10 +68,11 @@ export function QuickAddBar() {
         <div className="quick-add-chips" aria-live="polite">
           <span>Anladığım:</span>
           {parsed.chips.map((c, i) => (
-            <span key={i} className="chip" style={c.muted ? { opacity: 0.7 } : undefined}>{c.label}</span>
+            <span key={i} className="chip" style={c.muted ? { borderStyle: 'dashed', fontStyle: 'italic' } : undefined}>{c.label}</span>
           ))}
         </div>
       )}
+      {error && <div className="quick-add-error" role="alert">{error}</div>}
     </div>
   )
 }
