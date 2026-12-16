@@ -1,12 +1,13 @@
-import { getMeta, setMeta } from '../db/repo'
+import { setMeta } from '../db/repo'
 
 export async function maybeAskNotificationPermission(): Promise<void> {
   try {
     if (typeof window === 'undefined' || !('Notification' in window)) return
     if (Notification.permission !== 'default') return
-    if (await getMeta('notificationAsked')) return
+    // Kullanıcı hareketi içinde, IndexedDB beklenmeden eşzamanlı iste.
+    const pending = Notification.requestPermission()
     await setMeta('notificationAsked', true)
-    await Notification.requestPermission()
+    await pending
   } catch {
     /* izin istenemedi; sessizce geç */
   }

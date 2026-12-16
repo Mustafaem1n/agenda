@@ -63,11 +63,11 @@ function TaskForm({ task, occDate }: { task: Task; occDate?: LocalDate }) {
   }
 
   const save = async () => {
-    if (reminders.length > 0) void maybeAskNotificationPermission()
     const rec = buildRecurrence()
     const recChanged = JSON.stringify(rec) !== JSON.stringify(task.recurrence)
     if (freq && !date) { setError('Tekrarlı görev için tarih gerekli.'); return }
     setError(undefined)
+    if (reminders.length > 0) void maybeAskNotificationPermission()
     const patch: Partial<Task> = {
       title: title.trim() || task.title,
       start: start || undefined,

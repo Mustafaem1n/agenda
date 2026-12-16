@@ -2,13 +2,12 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
 import type { LocalDate, Task } from '../../db/types'
-import { addDays, toLocalDate } from '../../lib/dates'
-import { occurrences, overdueTasks } from '../../lib/recurrence'
+import { addDays, formatTR, toLocalDate } from '../../lib/dates'
+import { isOccurrenceDone, occurrences, overdueTasks } from '../../lib/recurrence'
 import { TaskRow } from './TaskRow'
 import { toggleTask as toggle } from './toggleTask'
 import { markSeen } from '../../db/repo'
 import { parseReminderKey } from '../../lib/reminders'
-import { formatTR } from '../../lib/dates'
 
 interface Row { task: Task; date?: LocalDate; missedCount?: number }
 
@@ -68,7 +67,7 @@ export function TasksTab() {
   const missedItems = (missedLogs ?? []).flatMap((l) => {
     const { taskId, occDate } = parseReminderKey(l.key)
     const task = tasks.find((t) => t.id === taskId)
-    return task ? [{ key: l.key, task, occDate }] : []
+    return task && !isOccurrenceDone(task, occDate) ? [{ key: l.key, task, occDate }] : []
   })
   const section = (title: string, rows: Row[], showDate = false) =>
     rows.length === 0 ? null : (

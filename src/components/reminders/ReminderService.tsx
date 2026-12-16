@@ -14,6 +14,7 @@ export function ReminderService() {
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const openedAt = useRef(new Date())
   const running = useRef(false)
+  const init = useRef<Promise<void> | undefined>(undefined)
 
   const tick = useCallback(async () => {
     if (running.current) return
@@ -36,7 +37,12 @@ export function ReminderService() {
   }, [])
 
   useEffect(() => {
-    void tick()
+    // Önceki oturumda toast'u gösterilip onaylanmamış kayıtlar kaybolmasın: kaçırılan say.
+    init.current ??= db.reminderLog
+      .filter((l) => l.snoozedUntil === undefined && l.seenAt === undefined && !l.missed)
+      .modify({ missed: true })
+      .then(() => undefined)
+    void init.current.then(tick)
     const id = setInterval(() => void tick(), TICK_MS)
     const onVis = () => {
       if (document.visibilityState === 'visible') void tick()

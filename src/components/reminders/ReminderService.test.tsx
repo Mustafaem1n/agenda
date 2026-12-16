@@ -51,4 +51,31 @@ describe('ReminderService', () => {
     await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByText('Tümünü görüldü say'))
     await waitFor(() => expect(screen.queryByText('KAÇIRILANLAR')).toBeNull())
   })
+
+  it('onaylanmamış toast yeniden açılışta KAÇIRILANLAR olur', async () => {
+    await createTask({ title: 'Spor', date: '2026-12-16', start: '19:30', reminders: [30] })
+    const first = render(<ReminderService />)
+    await advance(1000)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    first.unmount()
+    render(<><ReminderService /><TasksTab /></>)
+    expect(await screen.findByText('KAÇIRILANLAR')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('en fazla 3 toast görünür', async () => {
+    for (const n of ['A', 'B', 'C', 'D']) await createTask({ title: n, date: '2026-12-16', start: '19:30', reminders: [30] })
+    render(<ReminderService />)
+    await advance(1000)
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(3))
+  })
+
+  it('× seenAt yazar', async () => {
+    await createTask({ title: 'Spor', date: '2026-12-16', start: '19:30', reminders: [30] })
+    render(<ReminderService />)
+    await advance(1000)
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(await screen.findByLabelText('Kapat'))
+    await waitFor(async () => expect((await db.reminderLog.toArray())[0].seenAt).toBeDefined())
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
 })
