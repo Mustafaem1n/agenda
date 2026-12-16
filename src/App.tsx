@@ -2,6 +2,8 @@ import { AgendaBook } from './components/shell/AgendaBook'
 import { HelpButton } from './components/shell/HelpButton'
 import { MobileNav } from './components/shell/MobileNav'
 import { QuickAddBar } from './components/shell/QuickAddBar'
+import { CalendarTab } from './components/calendar/CalendarTab'
+import { DayPage } from './components/calendar/DayPage'
 import { TaskDetailCard } from './components/tasks/TaskDetailCard'
 import { TasksTab } from './components/tasks/TasksTab'
 import { UndoToast } from './components/tasks/UndoToast'
@@ -19,6 +21,8 @@ export default function App() {
   const p = PLACEHOLDERS[tab]
   const selectedTaskId = useUI((s) => s.selectedTaskId)
   const occDate = useUI((s) => s.selectedOccDate)
+  const selectedDate = useUI((s) => s.selectedDate)
+  const selectTask = useUI((s) => s.selectTask)
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -26,8 +30,17 @@ export default function App() {
         <QuickAddBar />
       </header>
       <AgendaBook
-        left={tab === 'tasks' ? <TasksTab /> : <><h2>{p.title}</h2><p>{p.left}</p></>}
-        right={tab === 'tasks' && selectedTaskId ? <TaskDetailCard taskId={selectedTaskId} occDate={occDate} /> : <p>{p.right}</p>}
+        left={tab === 'calendar' ? <CalendarTab /> : tab === 'tasks' ? <TasksTab /> : <><h2>{p.title}</h2><p>{p.left}</p></>}
+        right={
+          tab === 'calendar' ? (
+            selectedTaskId ? (
+              <>
+                <button type="button" className="btn" onClick={() => selectTask(undefined)}>← Güne dön</button>
+                <TaskDetailCard taskId={selectedTaskId} occDate={occDate} />
+              </>
+            ) : <DayPage date={selectedDate} />
+          ) : tab === 'tasks' && selectedTaskId ? <TaskDetailCard taskId={selectedTaskId} occDate={occDate} /> : <p>{p.right}</p>
+        }
       />
       <UndoToast />
       <HelpButton />

@@ -1,29 +1,16 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
-import { updateTask } from '../../db/repo'
 import type { LocalDate, Task } from '../../db/types'
 import { addDays, toLocalDate } from '../../lib/dates'
-import { completeOccurrence, occurrences, overdueTasks } from '../../lib/recurrence'
+import { occurrences, overdueTasks } from '../../lib/recurrence'
 import { TaskRow } from './TaskRow'
+import { toggleTask as toggle } from './toggleTask'
 
 interface Row { task: Task; date?: LocalDate; missedCount?: number }
 
 const byDateTime = (a: Row, b: Row) =>
   (a.date ?? '').localeCompare(b.date ?? '') || (a.task.start ?? '99:99').localeCompare(b.task.start ?? '99:99')
-
-async function toggle(task: Task, date: LocalDate | undefined, today: LocalDate) {
-  if (!task.recurrence) {
-    await updateTask(task.id, task.completedAt !== undefined ? { completedAt: undefined } : completeOccurrence(task, today, today, Date.now()))
-    return
-  }
-  if (!date) return
-  if (task.completions.includes(date)) {
-    await updateTask(task.id, { completions: task.completions.filter((d) => d !== date) })
-  } else {
-    await updateTask(task.id, completeOccurrence(task, date, today, Date.now()))
-  }
-}
 
 export function TasksTab() {
   const tasks = useLiveQuery(() => db.tasks.toArray(), [])
