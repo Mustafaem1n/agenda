@@ -83,7 +83,7 @@ describe('overdue', () => {
   })
   it('completeOccurrence marks older skipped', () => {
     const t = mk('2026-12-13', daily)
-    const patch = completeOccurrence(t, '2026-12-15', today)
+    const patch = completeOccurrence(t, '2026-12-15', today, 123)
     expect(patch.completions).toEqual(['2026-12-15'])
     expect(patch.skipped).toEqual(['2026-12-13', '2026-12-14'])
     const after = { ...t, ...patch }
@@ -91,8 +91,8 @@ describe('overdue', () => {
     expect(overdueTasks([after], today)).toEqual([])
   })
   it('completeOccurrence non-recurring', () => {
-    const patch = completeOccurrence(mk('2026-12-15'), '2026-12-15', today)
-    expect(typeof patch.completedAt).toBe('number')
+    const patch = completeOccurrence(mk('2026-12-15'), '2026-12-15', today, 777)
+    expect(patch.completedAt).toBe(777)
   })
 })
 
@@ -108,6 +108,19 @@ describe('split / detach', () => {
     const t = mk('2026-12-01', { freq: 'daily', end: { type: 'count', count: 10 } })
     const { next } = splitSeries(t, '2026-12-04')
     expect(next.recurrence!.end).toEqual({ type: 'count', count: 7 })
+  })
+  it('splitSeries monthly keeps implicit day', () => {
+    const t = mk('2027-01-31', { freq: 'monthly', end: { type: 'never' } })
+    const { next } = splitSeries(t, '2027-02-28')
+    const nt = { ...mk(next.date, next.recurrence) }
+    expect(occurrences(nt, '2027-02-01', '2027-03-31')).toEqual(['2027-02-28', '2027-03-31'])
+  })
+  it('splitSeries weekly keeps implicit weekday', () => {
+    const t = mk('2026-12-01', { freq: 'weekly', end: { type: 'never' } })
+    const { next } = splitSeries(t, '2026-12-08')
+    expect(next.recurrence!.byWeekday).toEqual([2])
+    const nt = mk(next.date, next.recurrence)
+    expect(occurrences(nt, '2026-12-08', '2026-12-22')).toEqual(['2026-12-08', '2026-12-15', '2026-12-22'])
   })
   it('detachOccurrence', () => {
     const t = mk('2026-12-01', daily)

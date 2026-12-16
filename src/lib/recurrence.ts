@@ -82,8 +82,13 @@ export function overdueTasks(tasks: Task[], today: LocalDate): Overdue[] {
   return result
 }
 
-export function completeOccurrence(task: Task, date: LocalDate, today: LocalDate): Partial<Task> {
-  if (!task.recurrence) return { completedAt: Date.now() }
+export function completeOccurrence(
+  task: Task,
+  date: LocalDate,
+  today: LocalDate,
+  nowMs: number,
+): Partial<Task> {
+  if (!task.recurrence) return { completedAt: nowMs }
   void today
   const older = task.date
     ? occurrences(task, task.date, addDays(date, -1)).filter((d) => !isClosed(task, d))
@@ -92,6 +97,12 @@ export function completeOccurrence(task: Task, date: LocalDate, today: LocalDate
     completions: task.completions.includes(date) ? task.completions : [...task.completions, date],
     skipped: [...task.skipped, ...older],
   }
+}
+
+function stripMeta(task: Task): NewTask {
+  const { id: _id, createdAt: _c, updatedAt: _u, ...rest } = task
+  void _id; void _c; void _u
+  return rest
 }
 
 export function splitSeries(
@@ -105,14 +116,20 @@ export function splitSeries(
     const before = occurrences(task, task.date, addDays(from, -1)).length
     nextEnd = { type: 'count', count: Math.max(1, rec.end.count - before) }
   }
-  const { id: _id, createdAt: _c, updatedAt: _u, ...rest } = task
-  void _id; void _c; void _u
+  const rest = stripMeta(task)
+  // Materialize implicit defaults from the original start so the series does not drift.
+  // Known limitation: a yearly Feb 29 series split on a clamped Feb 28 drifts to the 28th.
+  const base: Recurrence = { ...rec }
+  if (task.date) {
+    if (rec.freq === 'monthly' && base.byMonthDay === undefined) base.byMonthDay = parts(task.date)[2]
+    if (rec.freq === 'weekly' && !base.byWeekday?.length) base.byWeekday = [isoWeekday(task.date)]
+  }
   return {
     original: { recurrence: { ...rec, end: { type: 'until', date: addDays(from, -1) } } },
     next: {
       ...rest,
       date: from,
-      recurrence: { ...rec, end: nextEnd },
+      recurrence: { ...base, end: nextEnd },
       completions: task.completions.filter((d) => d >= from),
       skipped: task.skipped.filter((d) => d >= from),
       completedAt: undefined,
@@ -124,8 +141,7 @@ export function detachOccurrence(
   task: Task,
   date: LocalDate,
 ): { original: Partial<Task>; single: NewTask } {
-  const { id: _id, createdAt: _c, updatedAt: _u, ...rest } = task
-  void _id; void _c; void _u
+  const rest = stripMeta(task)
   return {
     original: { skipped: task.skipped.includes(date) ? task.skipped : [...task.skipped, date] },
     single: {
