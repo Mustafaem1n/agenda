@@ -1,11 +1,12 @@
-import type { LocalDate, ReminderLog, Task } from '../db/types'
+import type { LocalDate, LocalTime, ReminderLog, Task } from '../db/types'
 import { addDays, fromLocal, toLocalDate } from './dates'
 import { isOccurrenceDone, visibleOccurrences } from './recurrence'
 
 export type DueReminder = { key: string; task: Task; occDate: LocalDate; offset: number; at: Date }
 
-export const reminderKey = (taskId: string, occDate: LocalDate, offset: number): string =>
-  `${taskId}|${occDate}|${offset}`
+/** Başlangıç saati anahtara dahildir: saat değişince hatırlatma yeniden çalar. */
+export const reminderKey = (taskId: string, occDate: LocalDate, offset: number, start: LocalTime | undefined): string =>
+  `${taskId}|${occDate}|${offset}|${start ?? ''}`
 
 export function parseReminderKey(key: string): { taskId: string; occDate: LocalDate; offset: number } {
   const [taskId, occDate, offset] = key.split('|')
@@ -33,7 +34,7 @@ export function dueReminders(tasks: Task[], logs: ReminderLog[], now: Date, look
       for (const offset of task.reminders) {
         const at = fireTime(task, occDate, offset)
         if (at.getTime() > nowMs || at.getTime() < oldest) continue
-        const key = reminderKey(task.id, occDate, offset)
+        const key = reminderKey(task.id, occDate, offset, task.start)
         const log = byKey.get(key)
         if (log && !(log.snoozedUntil !== undefined && log.snoozedUntil <= nowMs)) continue
         out.push({ key, task, occDate, offset, at })

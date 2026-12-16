@@ -63,7 +63,7 @@ export interface Habit {
   updatedAt: number
 }
 export interface ReminderLog {
-  key: string // `${taskId}|${occDate}|${offset}`
+  key: string // `${taskId}|${occDate}|${offset}|${start ?? ''}`
   firedAt: number
   seenAt?: number
   snoozedUntil?: number

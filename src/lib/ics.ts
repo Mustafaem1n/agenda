@@ -93,7 +93,10 @@ function eventLines(task: Task, tags: Tag[], now: Date): string[] {
   const names = task.tagIds.map((id) => tags.find((t) => t.id === id)?.name).filter((n): n is string => !!n)
   if (names.length) l.push(`CATEGORIES:${names.map(escapeText).join(',')}`)
   for (const m of task.reminders) {
-    l.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escapeText(task.title)}`, `TRIGGER:-PT${m}M`, 'END:VALARM')
+    // Tüm gün görevlerde uygulama hatırlatmayı 09:00'a göre kurar; .ics tetikleyicisi gece yarısına göredir.
+    const rel = timed ? m : m - 540
+    const trigger = rel > 0 ? `TRIGGER:-PT${rel}M` : `TRIGGER:PT${-rel}M`
+    l.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escapeText(task.title)}`, trigger, 'END:VALARM')
   }
   l.push('END:VEVENT')
   return l

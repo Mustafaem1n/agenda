@@ -58,6 +58,12 @@ describe('taskToIcs', () => {
     expect(l).toContain('ACTION:DISPLAY')
     expect(l).toContain('END:VALARM')
   })
+  it('tüm gün görevde hatırlatma 09:00\'a göre', () => {
+    const trig = (m: number) => lines(taskToIcs(task({ reminders: [m] }), [], now)).filter((x) => x.startsWith('TRIGGER'))
+    expect(trig(10)).toEqual(['TRIGGER:PT530M'])
+    expect(trig(1440)).toEqual(['TRIGGER:-PT900M'])
+    expect(trig(540)).toEqual(['TRIGGER:PT0M'])
+  })
   it('not DESCRIPTION, etiketler CATEGORIES', () => {
     const tags: Tag[] = [{ id: 't1', name: 'iş', color: '#000', updatedAt: 1 }, { id: 't2', name: 'ev', color: '#000', updatedAt: 1 }]
     const l = lines(taskToIcs(task({ note: 'merhaba', tagIds: ['t1', 't2', 'yok'] }), tags, now))
