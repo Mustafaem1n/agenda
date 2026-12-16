@@ -7,6 +7,8 @@ import { DayPage } from './components/calendar/DayPage'
 import { TaskDetailCard } from './components/tasks/TaskDetailCard'
 import { TasksTab } from './components/tasks/TasksTab'
 import { UndoToast } from './components/tasks/UndoToast'
+import { NotesTab } from './components/notes/NotesTab'
+import { NoteEditor } from './components/notes/NoteEditor'
 import { ReminderService } from './components/reminders/ReminderService'
 import { useUI, type Tab } from './state/ui'
 
@@ -22,6 +24,7 @@ export default function App() {
   const p = PLACEHOLDERS[tab]
   const selectedTaskId = useUI((s) => s.selectedTaskId)
   const occDate = useUI((s) => s.selectedOccDate)
+  const selectedNoteId = useUI((s) => s.selectedNoteId)
   const selectedDate = useUI((s) => s.selectedDate)
   const selectTask = useUI((s) => s.selectTask)
   return (
@@ -31,7 +34,7 @@ export default function App() {
         <QuickAddBar />
       </header>
       <AgendaBook
-        left={tab === 'calendar' ? <CalendarTab /> : tab === 'tasks' ? <TasksTab /> : <><h2>{p.title}</h2><p>{p.left}</p></>}
+        left={tab === 'calendar' ? <CalendarTab /> : tab === 'tasks' ? <TasksTab /> : tab === 'notes' ? <NotesTab /> : <><h2>{p.title}</h2><p>{p.left}</p></>}
         right={
           tab === 'calendar' ? (
             selectedTaskId ? (
@@ -40,7 +43,7 @@ export default function App() {
                 <TaskDetailCard taskId={selectedTaskId} occDate={occDate} />
               </>
             ) : <DayPage date={selectedDate} />
-          ) : tab === 'tasks' && selectedTaskId ? <TaskDetailCard taskId={selectedTaskId} occDate={occDate} /> : <p>{p.right}</p>
+          ) : tab === 'tasks' && selectedTaskId ? <TaskDetailCard taskId={selectedTaskId} occDate={occDate} /> : tab === 'notes' ? (selectedNoteId ? <NoteEditor noteId={selectedNoteId} /> : <p>Bir not seç ya da yeni not oluştur.</p>) : <p>{p.right}</p>
         }
       />
       <UndoToast />

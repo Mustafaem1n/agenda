@@ -1,3 +1,5 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../../db/db'
 import { addMonthsLabel } from './label'
 import { useUI, type CalView } from '../../state/ui'
 import { weekStart, addDays } from '../../lib/dates'
@@ -12,6 +14,9 @@ export function CalendarTab() {
   const setCalView = useUI((s) => s.setCalView)
   const navigate = useUI((s) => s.navigate)
   const goToday = useUI((s) => s.goToday)
+  const pinned = useLiveQuery(() => db.notes.filter((n) => n.pinned).toArray(), [])
+  const selectNote = useUI((s) => s.selectNote)
+  const setTab = useUI((s) => s.setTab)
   return (
     <div className="calendar-tab">
       <div className="cal-head">
@@ -30,6 +35,18 @@ export function CalendarTab() {
       {calView === 'month' ? <MonthView />
         : calView === 'week' ? <TimeGrid days={Array.from({ length: 7 }, (_, i) => addDays(weekStart(selectedDate), i))} showTray />
         : <TimeGrid days={[selectedDate]} showTray />}
+      {pinned && pinned.length > 0 && (
+        <section className="pinned-notes" aria-label="Sabit notlar">
+          <h3>📌 Sabit notlar</h3>
+          <ul>
+            {pinned.map((n) => (
+              <li key={n.id}>
+                <button type="button" className="note-link-btn" onClick={() => { selectNote(n.id); setTab('notes') }}>{n.title}</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }

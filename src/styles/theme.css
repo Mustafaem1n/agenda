@@ -171,7 +171,6 @@ h1, h2, h3, h4 {
 .month-holiday { font-size: 10px; color: var(--accent); line-height: 1.2; }
 .month-strip { display: block; width: 100%; margin-top: 2px; padding: 1px 3px; font: inherit; font-size: 11px; text-align: left; color: var(--paper); border: 0; border-radius: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: grab; touch-action: none; }
 .month-more { font: inherit; font-size: 11px; color: var(--ink); background: transparent; border: 0; cursor: pointer; padding: 0; text-decoration: underline; }
-.day-note { width: 100%; box-sizing: border-box; font: inherit; background: transparent; }
 
 /* Saat çizelgesi (hafta/gün) */
 .tg-scroll { overflow: auto; max-height: 70vh; position: relative; }
@@ -200,3 +199,32 @@ h1, h2, h3, h4 {
 .reminder-toast-close { position: absolute; top: 4px; right: 6px; background: none; border: 0; font-size: 18px; line-height: 1; cursor: pointer; color: var(--ink); }
 .reminder-toast-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .missed-list { list-style: none; padding: 0; }
+
+/* Notlar */
+.note-list { list-style: none; margin: 0; padding: 0; }
+.note-card { display: block; width: 100%; text-align: left; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid rgba(31, 42, 68, 0.35); box-shadow: 2px 2px 0 rgba(31, 42, 68, 0.12); padding: 6px 8px; margin-bottom: 6px; cursor: pointer; }
+.note-card-pinned { border-left: 4px solid var(--accent); }
+.note-card-selected { outline: 2px solid var(--ink); }
+.note-card small { display: block; margin-top: 2px; }
+.note-card .chip { margin-left: 6px; }
+.note-title-input, .note-editor-title { width: 100%; box-sizing: border-box; font-family: var(--font-head); font-size: 18px; margin: 0 0 6px; }
+.note-toolbar { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px dashed rgba(31, 42, 68, 0.4); padding-bottom: 4px; margin-bottom: 6px; }
+.note-tb-btn { font: inherit; font-size: 12px; color: var(--ink); background: transparent; cursor: pointer; }
+.note-tb-btn[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+.note-editor-wrap { position: relative; }
+.note-editor-content { min-height: 160px; padding: 8px; background: var(--paper); border: 1px solid rgba(31, 42, 68, 0.35); line-height: 1.8; outline: none; }
+.note-editor-content:focus-visible { outline: 2px solid var(--accent); }
+.note-editor-content ul[data-type='taskList'] { list-style: none; padding-left: 4px; }
+.note-editor-content ul[data-type='taskList'] li { display: flex; gap: 6px; }
+.note-editor-content ul[data-type='taskList'] li > label { flex: none; }
+.note-editor-content ul[data-type='taskList'] li[data-checked='true'] > div { text-decoration: line-through; }
+.note-link a { color: var(--accent); text-decoration: underline; cursor: pointer; }
+.note-link-missing a { color: var(--ink); opacity: 0.6; text-decoration: none; cursor: default; }
+.note-suggest { position: absolute; left: 8px; top: 40px; z-index: 20; margin: 0; padding: 0; list-style: none; min-width: 200px; background: var(--ink); color: var(--paper); box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.25); }
+.note-suggest li { padding: 4px 8px; cursor: pointer; }
+.note-suggest li.on { background: var(--accent); }
+.note-status { font-size: 12px; margin: 4px 0 0; min-height: 1em; }
+.pinned-notes { margin-top: 12px; }
+.pinned-notes h3 { font-size: 13px; margin: 0 0 4px; }
+.pinned-notes ul { list-style: none; margin: 0; padding: 0; }
+.note-link-btn { font: inherit; font-size: 12px; color: var(--ink); background: transparent; border: 0; padding: 2px 0; text-decoration: underline; cursor: pointer; }

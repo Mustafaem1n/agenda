@@ -126,11 +126,11 @@ describe('DayPage günlük not', () => {
   it('gün değişince not sızmaz', async () => {
     await db.notes.add({ id: 'n1', title: 'x', kind: 'daily', dailyDate: '2026-12-16', pinned: false, tagIds: [], content: toDocT('A notu'), createdAt: 1, updatedAt: 1 })
     const { rerender } = render(<DayPage date="2026-12-16" />)
-    expect(await screen.findByLabelText('Günlük not')).toHaveValue('A notu')
+    await waitFor(() => expect(screen.getByLabelText('Günlük not')).toHaveTextContent('A notu'))
     rerender(<DayPage date="2026-12-17" />)
-    await waitFor(() => expect(screen.getByLabelText('Günlük not')).toHaveValue(''))
+    await waitFor(() => expect(screen.getByLabelText('Günlük not')).not.toHaveTextContent('A notu'))
     rerender(<DayPage date="2026-12-16" />)
-    await waitFor(() => expect(screen.getByLabelText('Günlük not')).toHaveValue('A notu'))
+    await waitFor(() => expect(screen.getByLabelText('Günlük not')).toHaveTextContent('A notu'))
   })
 
   it('blur ile Tiptap JSON olarak kaydeder', async () => {
