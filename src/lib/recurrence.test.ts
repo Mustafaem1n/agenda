@@ -178,6 +178,13 @@ describe('shiftSeries', () => {
   })
 })
 
+describe('shiftSeries sıfır kayma', () => {
+  it('kırpılmış ay sonu başlangıcında ayın günü değişmez', () => {
+    const t = mk('2027-02-28', { freq: 'monthly', byMonthDay: 31, end: { type: 'never' } })
+    expect(shiftSeries(t, 0).recurrence).toBeUndefined()
+  })
+})
+
 describe('moveFollowing', () => {
   it('kesimden sonraki tamamlanan/atlananlar yeni seriye kayarak geçer', () => {
     const t = mk('2026-12-01', daily, { completions: ['2026-12-02', '2026-12-10', '2026-12-11'], skipped: ['2026-12-12'] })

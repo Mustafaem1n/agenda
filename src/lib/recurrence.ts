@@ -177,7 +177,7 @@ export function shiftSeries(task: SeriesFields, delta: number): Partial<Task> {
     skipped: task.skipped.map((d) => addDays(d, delta)),
   }
   const rec = task.recurrence
-  if (rec) {
+  if (rec && delta !== 0) {
     const next: Recurrence = { ...rec }
     if (rec.end.type === 'until') next.end = { type: 'until', date: addDays(rec.end.date, delta) }
     if (rec.freq === 'weekly' && rec.byWeekday?.length) {
